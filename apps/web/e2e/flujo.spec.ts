@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Cookie, type Page } from "@playwright/test";
 
 /**
  * The whole path a learner follows, with simulated AI: account → subject → content → session with
@@ -9,7 +9,7 @@ const EMAIL = "e2e@example.com";
 const PASSWORD = "una-clave-larga-de-prueba";
 let subjectUrl = "";
 /** Session cookies of the account, reused so the suite does not trip the sign-in rate limit. */
-let cookies: Awaited<ReturnType<Page["context"]>["cookies"]> extends infer T ? T : never = [] as never;
+let cookies: Cookie[] = [];
 
 async function login(page: Page) {
   if (cookies.length) {
@@ -56,7 +56,7 @@ test("la primera cuenta es la única", async ({ page }) => {
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
   await expect(page.getByText("Todavía no estás aprendiendo nada aquí")).toBeVisible();
-  cookies = (await page.context().cookies()) as never;
+  cookies = await page.context().cookies();
   // Registration is closed from now on.
   const res = await page.request.post("/api/auth/sign-up/email", { data: { name: "Otra", email: "otra@example.com", password: "otra-clave-larga-123" } });
   expect(res.ok()).toBe(false);
