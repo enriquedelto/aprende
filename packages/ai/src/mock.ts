@@ -47,7 +47,7 @@ export function defaultMockHandlers(): Record<string, MockHandler> {
     },
     items: (r) => {
       const text = textOf(r.content);
-      const objectives = [...text.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ index: Number(m[1]), statement: m[2]!.trim() }));
+      const objectives = [...text.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ index: Number(m[1]), statement: m[2]!.trim().replace(/ ((remember|understand|apply|analyze|evaluate|create))$/, "") }));
       const items = objectives.flatMap((o) => {
         const base = { objectiveIndex: o.index, hints: ["Piensa en la definición.", "Descarta lo que no encaja."], explanation: `Porque así se define: ${o.statement}.`, difficulty: 2 };
         const mcq = (n: number, transfer = false) => ({

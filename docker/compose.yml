@@ -1,0 +1,90 @@
+# Aprende en el NUC.  Uso:  cd ~/aprende/docker && docker compose up -d --build
+# La web escucha solo en 127.0.0.1:${APRENDE_PORT}; tailscale serve (o Caddy) la publica.
+name: aprende
+
+# Solo "migrate" construye la imagen; web y worker reutilizan la local (pull_policy: never).
+x-app: &app
+  image: aprende-app:latest
+  pull_policy: never
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://aprende:${POSTGRES_PASSWORD}@postgres:5432/aprende
+  volumes:
+    - ${APRENDE_DATA:-./data}/uploads:/data/uploads
+    - ${APRENDE_DATA:-./data}/backups:/data/backups
+    - ${APRENDE_DATA:-./data}/models:/data/models
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  # Postgres con la extensión pgvector (búsqueda semántica sobre las fuentes).
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: aprende
+      POSTGRES_USER: aprende
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${APRENDE_DATA:-./data}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aprende -d aprende"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    shm_size: 256mb
+
+  # Migraciones (con snapshot previo); termina y deja paso a web y worker.
+  migrate:
+    <<: *app
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    command: ["pnpm", "db:migrate"]
+    restart: "no"
+
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:${APRENDE_PORT:-8140}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Generación nocturna, corrección de respuestas abiertas, ingesta, recordatorios y ajuste de FSRS.
+  worker:
+    <<: *app
+    command: ["pnpm", "worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  # Copia diaria con 14 días de retención (más los snapshots previos a cada migración) y prueba de restauración semanal.
+  backup:
+    image: pgvector/pgvector:pg16
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${APRENDE_DATA:-./data}/backups:/backups
+      - ${APRENDE_DATA:-./data}/uploads:/uploads:ro
+      - ./backup.sh:/backup.sh:ro
+      - ./restore-test.sh:/restore-test.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped

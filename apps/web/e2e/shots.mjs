@@ -1,0 +1,25 @@
+// Manual helper: screenshots of the main screens of a running instance (not part of the suite).
+import { chromium } from "@playwright/test";
+const base = process.env.E2E_BASE_URL ?? "http://localhost:8141";
+const out = process.argv[2] ?? ".";
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" })).newPage();
+await page.goto(base + "/login");
+await page.getByLabel("Correo").fill("e2e@example.com");
+await page.getByLabel("Contraseña").fill("una-clave-larga-de-prueba");
+await page.getByRole("button", { name: "Entrar", exact: true }).click();
+await page.waitForURL(base + "/");
+await page.screenshot({ path: `${out}/01-inicio.png`, fullPage: true });
+await page.getByRole("link", { name: "Fotosíntesis" }).click();
+await page.waitForLoadState("networkidle");
+await page.screenshot({ path: `${out}/02-materia.png`, fullPage: true });
+const subject = page.url();
+await page.goto(subject + "/informe");
+await page.screenshot({ path: `${out}/03-informe.png`, fullPage: true });
+await page.goto(subject);
+await page.getByRole("button", { name: "Estudiar" }).click();
+await page.waitForURL(/estudiar/).catch(() => {});
+await page.waitForLoadState("networkidle");
+await page.setViewportSize({ width: 390, height: 844 });
+await page.screenshot({ path: `${out}/04-sesion-movil.png`, fullPage: true });
+await browser.close();

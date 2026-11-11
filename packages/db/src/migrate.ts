@@ -28,8 +28,21 @@ function snapshot() {
   }
 }
 
-snapshot();
-const sql = postgres(url, { max: 1 });
-await migrate(drizzle(sql), { migrationsFolder: join(here, "..", "migrations") });
-await sql.end();
+if (url.startsWith("pglite:")) {
+  // Local mode: embedded Postgres in a folder, no snapshot (copy the folder to back it up).
+  const { PGlite } = await import("@electric-sql/pglite");
+  const { vector } = await import("@electric-sql/pglite-pgvector");
+  const { drizzle: drizzleLocal } = await import("drizzle-orm/pglite");
+  const { migrate: migrateLocal } = await import("drizzle-orm/pglite/migrator");
+  const dir = url.slice("pglite:".length);
+  if (dir !== "memory") mkdirSync(dirname(dir), { recursive: true });
+  const client = new PGlite(dir === "memory" ? undefined : dir, { extensions: { vector } });
+  await migrateLocal(drizzleLocal(client), { migrationsFolder: join(here, "..", "migrations") });
+  await client.close();
+} else {
+  snapshot();
+  const sql = postgres(url, { max: 1 });
+  await migrate(drizzle(sql), { migrationsFolder: join(here, "..", "migrations") });
+  await sql.end();
+}
 console.log("Migraciones aplicadas");

@@ -19,6 +19,8 @@ function boss() {
 }
 
 export async function enqueue<N extends JobName>(name: N, data: JobPayloads[N], opts: { singletonKey?: string; startAfter?: number } = {}) {
+  // Local mode has no queue: the worker is not running and content is generated on demand.
+  if (process.env.DATABASE_URL?.startsWith("pglite:")) return null;
   try {
     return await (await boss()).send(name, data as object, opts as never);
   } catch (e) {

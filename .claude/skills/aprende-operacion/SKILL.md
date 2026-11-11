@@ -1,0 +1,81 @@
+---
+name: aprende-operacion
+description: Cómo ejecutar, probar, desplegar y mantener Aprende — modo local sin servidor, tests y E2E, despliegue en el NUC con Docker, token de IA de la suscripción, copias de seguridad, tareas en segundo plano y diagnóstico. Úsala cuando haya que arrancar la app, lanzar pruebas, desplegar, activar la IA, restaurar una copia, o cuando algo no funcione en producción (no se genera contenido, no llegan avisos, el worker falla).
+---
+
+# Operación de Aprende
+
+En Git Bash, Node no está en el PATH: `export PATH="/c/Program Files/nodejs:/c/Users/tu-usuario/AppData/Roaming/npm:$PATH"`.
+Para escribir archivos con comillas o barras invertidas usa la herramienta de escritura, no heredocs: el shell las altera.
+
+## Comprobaciones
+
+| Qué | Comando (raíz del repo) |
+|---|---|
+| Tests unitarios y de integración (BD en memoria, IA simulada) | `pnpm test` |
+| Tipos de todos los paquetes | `pnpm typecheck` |
+| Cada función enlaza a su evidencia | `pnpm check:evidence` (`--write` tras editar `docs/evidencia.md`) |
+| E2E en el navegador | `pnpm --filter @aprende/web build && pnpm --filter @aprende/web e2e` |
+
+El E2E levanta la app compilada sobre una base embebida (PGlite) con IA simulada en el puerto 8141; no necesita Docker ni toca nada compartido. Cada pasada empieza con la base vacía.
+
+## Modo local (sin servidor)
+
+```bash
+cd apps/web
+export DATABASE_URL="pglite:./.data/local" BETTER_AUTH_URL=http://localhost:3000 BETTER_AUTH_SECRET=<aleatorio> AI_BACKEND=mock
+pnpm --filter @aprende/db migrate && pnpm build && pnpm start
+```
+
+- La ruta de `pglite:` debe ser relativa o de Windows (`C:/…`); una ruta de Git Bash (`/c/…`) crea `C:\c\…`.
+- Un solo proceso: sin worker ni cola. El contenido se genera con el botón «Generar ahora» y las respuestas abiertas con «Corregir ahora».
+- Hacer copia = copiar la carpeta con la app parada.
+
+## Despliegue en el NUC
+
+Antes de desplegar, mira el disco: `ssh nuc 'df -h ~ | tail -1; docker system df'`. La imagen ocupa unos 3 GB y el build necesita margen; con menos de ~10 GB libres no despliegues sin acordarlo.
+
+1. Primera vez: en el NUC, `~/aprende/docker/.env` a partir de `.env.example` (permisos 600). Los secretos solo viven ahí.
+2. Desde el PC: `docker/deploy.sh` (copia `HEAD`, construye con `nohup`, log en `~/aprende/deploy.log`).
+3. La web queda en `127.0.0.1:8140`. Publicarla en la tailnet: `sudo tailscale serve --bg --https=8440 http://127.0.0.1:8140`. `BETTER_AUTH_URL` debe ser exactamente esa URL: las llaves de acceso quedan atadas al dominio.
+4. Crea la cuenta enseguida (o fija `ADMIN_EMAIL`): la primera cuenta es la única.
+
+Servicios: `postgres` (imagen `pgvector/pgvector:pg16`), `migrate`, `web`, `worker`, `backup`.
+
+## IA
+
+- `bash docker/set-ai-token.sh` guarda el token de `claude setup-token` en el `.env` del NUC y lanza `ai:check`. Nunca busques ni copies credenciales de otras apps.
+- `AI_BACKEND`: `subscription` | `api` | `mock`. Modelos: `AI_MODEL_DESIGN` (mapa, lecciones, preguntas) y `AI_MODEL_FAST` (verificación, corrección, tutor).
+- La suscripción comparte límite con Claude Code. Por eso: generación de madrugada (03:30), caché por hash en `generation_runs`, tope diario en Ajustes. Un `rate_limit` no se reintenta: el job queda «aplazado» y lo retoma la siguiente pasada.
+
+## Tareas del worker (hora de Madrid)
+
+| Job | Cuándo | Qué hace |
+|---|---|---|
+| `content.nightly` | 03:30 | Lección y preguntas de los conceptos más próximos sin contenido |
+| `content.concept` | al crear materia o pedirlo | Lo mismo para un concepto |
+| `grade.pending` | cada 10 min | Corrige respuestas abiertas con su rúbrica |
+| `source.ingest` | al añadir una fuente | Extrae, trocea y vectoriza |
+| `fsrs.optimize` | día 1, 05:00 | Ajusta FSRS si hay ≥ 400 repasos |
+| `reminders.tick` | cada 15 min | Aviso push de estudio |
+| `summary.weekly` | domingo 20:00 | Resumen semanal |
+| `backup.check` | 06:00 | Anota la última copia |
+
+Estado: Ajustes → «Tareas en segundo plano», o `docker compose logs -f worker`.
+
+## Copias
+
+Diaria en `data/backups/aprende-AAAA-MM-DD.dump` (14 días) más `uploads-*.tar`; snapshot `premigrate-*.dump` antes de cada migración; prueba de restauración los domingos (`restore-test.json`).
+Restaurar: `docker compose stop web worker && docker compose exec -T postgres pg_restore -U aprende -d aprende --clean --if-exists < data/backups/<fichero>.dump && docker compose start web worker`.
+Tras restaurar o cambiar parámetros, el estado derivado se puede recalcular desde el registro: botón «Recalcular» en el informe de cada materia.
+
+## Diagnóstico
+
+| Síntoma | Mirar |
+|---|---|
+| No aparece contenido | Ajustes → peticiones de IA de hoy y tareas; `ai:check`; ¿límite de la suscripción? |
+| Sesión vacía («nada pendiente») | Conceptos sin contenido, o prerrequisitos sin demostrar |
+| Pregunta dudosa | Revisión: cuarentena y avisos |
+| No llegan avisos | Claves VAPID en `.env`, permiso del navegador, recordatorio activado, app servida por HTTPS |
+| Fuente en «Error» | El mensaje lo dice: PDF escaneado, página sin texto o dirección de la red interna (bloqueada a propósito) |
+| Una consulta se queda colgada en modo local | Dentro de `db.transaction` solo se usa `tx`; leer con `db` ahí bloquea PGlite |

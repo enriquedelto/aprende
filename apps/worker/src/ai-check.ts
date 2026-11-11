@@ -18,11 +18,11 @@ try {
     system: "Responde solo con el JSON pedido.",
     content: [{ type: "text", text: "¿Cuánto es 2 + 3? Responde en el campo answer." }],
     schema: z.object({ answer: z.number() }),
-    model: provider.backend === "mock" ? undefined : modelFor("verify_item"),
+    model: modelFor("verify_item"),
     effort: "low",
   });
   if (data.answer !== 5) throw new Error(`Respuesta inesperada: ${JSON.stringify(data)}`);
-  console.log(`OK en ${Date.now() - started} ms · modelo ${provider.backend === "mock" ? "mock" : modelFor("verify_item")} · ${usage.inputTokens + usage.outputTokens} tokens`);
+  console.log(`OK en ${Date.now() - started} ms · modelo ${modelFor("verify_item")} · ${usage.inputTokens + usage.outputTokens} tokens`);
   process.exit(0);
 } catch (e) {
   console.error(`FALLO: ${e instanceof Error ? e.message : String(e)}`);

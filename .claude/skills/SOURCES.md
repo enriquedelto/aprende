@@ -27,14 +27,12 @@ Conservan los cambios locales de Nutria (`web-design-guidelines` con `guidelines
 
 Son borradores sin pasar por pruebas de evaluación de skills; se afinan con el uso.
 
-## Pendientes: se escriben al empezar su fase, con la documentación oficial leída en ese momento
+| ingesta-embeddings | Documentación de Transformers.js (API de pipelines) y README de unpdf, leídos el 2026-11-11; comprobado con el modelo real en local |
+| aprende-operacion | Scripts de `docker/` (adaptados de Nutria) y lo aprendido al montar el proyecto |
 
-| Skill | Fase |
-|---|---|
-| Pyodide + worker JS aislado; KaTeX + mathjs | 2 |
-| Embeddings locales (transformers.js) + pgvector; ingesta (PDF, URL, transcripciones) | 6 |
-| PWA con serwist (service worker, cola offline, push) | 2 y 8 |
-| aprende-operacion (deploy, backup, token de IA, depuración en el NUC) | 0(e) |
+## Sin skill propia todavía
+
+Pyodide, KaTeX + mathjs, Mermaid y PWA con serwist se usan siguiendo el código de Nutria o API estables, sin haber leído su documentación en esta sesión. Si se amplía alguna de esas partes, primero hay que leer la documentación oficial y escribir la skill.
 
 ## Integradas en Claude Code (no se copian)
 `claude-api` (Agent SDK y API), `dataviz`, `skill-creator`, `code-review`, `security-review`.

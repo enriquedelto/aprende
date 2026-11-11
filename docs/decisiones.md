@@ -15,3 +15,12 @@ Registro breve de decisiones de arquitectura. Un cambio de esquema o de polític
 | D09 | 2026-11-11 | Acceso por Tailscale, con cuenta única | Privado; publicar por Caddy es opcional |
 | D10 | 2026-11-11 | Código de ejercicios ejecutado en el navegador | Sin riesgo para el servidor |
 | D11 | 2026-11-11 | No se citan tamaños de efecto en la app | Solo se verificó la bibliografía, no el contenido de cada artículo |
+| D12 | 2026-11-11 | Las tarjetas propias son ítems con origen `user`, sin tabla aparte | Se programan y miden igual que el resto |
+| D13 | 2026-11-11 | El registro de evidencia se genera de `docs/evidencia.md` a código (`evidence-rows.ts`), sin tabla | Una sola fuente de verdad, comprobada por `pnpm check:evidence` |
+| D14 | 2026-11-11 | El servidor MCP es una ruta de la web (`/api/mcp`) con token, no un paquete | Menos piezas; no puede registrar respuestas ni ver el banco reservado |
+| D15 | 2026-11-11 | Anki por texto plano (importar y exportar), sin `.apkg` | Formato nativo de Anki sin dependencias; no se importa el historial de repasos |
+| D16 | 2026-11-11 | Modo local con PGlite (`DATABASE_URL=pglite:…`) | Probar y ejecutar E2E sin servidor ni Docker |
+| D17 | 2026-11-11 | «Retenido» exige un repaso espaciado superado después de demostrar | Que la práctica caiga en días distintos no es retención |
+| D18 | 2026-11-11 | Práctica de consolidación y comprobación en la misma sesión al cruzar el umbral | Esperar a que venzan los repasos retrasaba semanas el desbloqueo |
+| D19 | 2026-11-11 | Las URL de fuentes no pueden apuntar a la red interna, ni por redirección | El servidor vive en la red de casa |
+| D20 | 2026-11-11 | Transcripciones de vídeo pegadas a mano | La descarga automática es frágil; no se promete lo que no se hace |

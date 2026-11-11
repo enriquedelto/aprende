@@ -18,3 +18,4 @@ test-results/
 apps/web/public/sw.js
 apps/web/playwright-report/
 apps/web/test-results/
+apps/web/.data/

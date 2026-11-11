@@ -1,0 +1,56 @@
+# Instancia desechable para E2E (IA simulada, BD en memoria). No toca la de producción.
+#   docker compose -f compose.e2e.yml up -d     → http://127.0.0.1:8141
+#   docker compose -f compose.e2e.yml down -v   → se borra todo
+name: aprende-e2e
+
+x-app: &app
+  image: aprende-app:latest
+  pull_policy: never
+  environment:
+    DATABASE_URL: postgres://aprende:e2e@postgres:5432/aprende
+    BETTER_AUTH_URL: http://localhost:8141
+    BETTER_AUTH_SECRET: e2e-secret-e2e-secret-e2e-secret-0000
+    AI_BACKEND: mock
+    SKIP_PREMIGRATE_SNAPSHOT: "1"
+    MCP_TOKEN: e2e-mcp-token-e2e-mcp-token-0000
+  volumes:
+    - uploads:/data/uploads
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: aprende
+      POSTGRES_USER: aprende
+      POSTGRES_PASSWORD: e2e
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aprende -d aprende"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["pnpm", "db:migrate"]
+
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:8141:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["pnpm", "worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  uploads:

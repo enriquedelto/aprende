@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript sources.
   transpilePackages: ["@aprende/db", "@aprende/core", "@aprende/ai", "@aprende/items", "@aprende/learning", "@aprende/ingest"],
   // Native / Node-only deps stay out of the bundle.
-  serverExternalPackages: ["postgres", "pg-boss", "web-push", "@anthropic-ai/claude-agent-sdk", "@electric-sql/pglite", "ts-fsrs", "@huggingface/transformers", "onnxruntime-node", "unpdf"],
+  serverExternalPackages: ["postgres", "pg-boss", "web-push", "@anthropic-ai/claude-agent-sdk", "@electric-sql/pglite", "@electric-sql/pglite-pgvector", "ts-fsrs", "@huggingface/transformers", "onnxruntime-node", "unpdf"],
   poweredByHeader: false,
   turbopack: {
     rules: {
