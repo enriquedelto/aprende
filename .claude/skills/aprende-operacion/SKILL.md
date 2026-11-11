@@ -42,9 +42,18 @@ Antes de desplegar, mira el disco: `ssh nuc 'df -h ~ | tail -1; docker system df
 
 Servicios: `postgres` (imagen `pgvector/pgvector:pg16`), `migrate`, `web`, `worker`, `backup`.
 
+El disco del NUC va justo (unos 11 GB libres el 2026-11-11) y cada build deja 8–10 GB de caché. Si el log acaba en `no space left on device`:
+1. `docker builder prune -af` (el usuario ya lo aprobó).
+2. Comprueba si la imagen llegó a construirse, por ejemplo con `docker run --rm --entrypoint grep aprende-app:latest -n "<cambio>" /app/...`.
+3. Si está, `cd ~/aprende/docker && APP_VERSION=<commit> docker compose up -d --remove-orphans`; si no, vuelve a desplegar.
+
+El SSH de `deploy.sh` a veces se corta mientras espera. La build sigue con `nohup`, así que mira `~/aprende/deploy.log` antes de relanzarla.
+
 ## IA
 
 - `bash docker/set-ai-token.sh` guarda el token de `claude setup-token` en el `.env` del NUC y lanza `ai:check`. Nunca busques ni copies credenciales de otras apps.
+- `pnpm --filter @aprende/worker ai:smoke`: el flujo completo una vez con la IA real sobre una base en memoria (mapa → lección y preguntas → verificación a ciegas → rúbrica buena/mala → tutor al que se le pide la respuesta). Son ~11 peticiones, ~30k tokens y unos 3 minutos. Pasó el 2026-11-11.
+- En desarrollo, `AI_LOCAL_LOGIN=1` usa la sesión de Claude Code ya iniciada en la máquina (D22). Pon `AI_SANDBOX_DIR` en una carpeta vacía y `AI_DEBUG=1` para ver herramientas y tokens de cada llamada. La primera llamada de un arranque en frío llegó a contar ~56k tokens; las siguientes, ~1,2k.
 - `AI_BACKEND`: `subscription` | `api` | `mock`. Modelos: `AI_MODEL_DESIGN` (mapa, lecciones, preguntas) y `AI_MODEL_FAST` (verificación, corrección, tutor).
 - La suscripción comparte límite con Claude Code. Por eso: generación de madrugada (03:30), caché por hash en `generation_runs`, tope diario en Ajustes. Un `rate_limit` no se reintenta: el job queda «aplazado» y lo retoma la siguiente pasada.
 

@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   // Native / Node-only deps stay out of the bundle.
   serverExternalPackages: ["postgres", "pg-boss", "web-push", "@anthropic-ai/claude-agent-sdk", "@electric-sql/pglite", "@electric-sql/pglite-pgvector", "ts-fsrs", "@huggingface/transformers", "onnxruntime-node", "unpdf"],
   poweredByHeader: false,
+  experimental: {
+    // proxy.ts makes Next buffer every request body, and past this size the body arrives silently
+    // cut (default 10 MB). Uploads go up to 100 MB (.apkg) and 25 MB (PDF).
+    proxyClientMaxBodySize: "105mb",
+  },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

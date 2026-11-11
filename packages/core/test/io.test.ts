@@ -1,8 +1,11 @@
 import { MockProvider, defaultMockHandlers } from "@aprende/ai";
 import { eq, items, reminders, type Database } from "@aprende/db";
 import { createTestDb } from "@aprende/db/testing";
+import { DatabaseSync } from "node:sqlite";
+import { zstdCompressSync } from "node:zlib";
+import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { dueReminder, exportAll, exportCards, fsrsStatus, getGraph, getScheduler, importCards, localParts, parseCards, recordAttempt, resetFsrsParams, reviewHistories, saveFsrsParams, savePushSubscription, listPushSubscriptions, setReminder, setSetting, studyPlan, updateStudyPlan, weeklySummaryMessage, type Ctx } from "../src";
+import { dueReminder, exportAll, exportCards, parseApkg, fsrsStatus, getGraph, getScheduler, importCards, localParts, parseCards, recordAttempt, resetFsrsParams, reviewHistories, saveFsrsParams, savePushSubscription, listPushSubscriptions, setReminder, setSetting, studyPlan, updateStudyPlan, weeklySummaryMessage, type Ctx } from "../src";
 
 let db: Database;
 let close: () => Promise<void>;
@@ -57,6 +60,66 @@ describe("cards as plain text", () => {
     expect(dump.attempts.length).toBe(1);
     expect(dump.items.every((i) => !("embedding" in i))).toBe(true);
     expect(JSON.stringify(dump).length).toBeGreaterThan(500);
+  });
+});
+
+describe("Anki packages (.apkg)", () => {
+  /** A minimal collection in the legacy (schema 11) or current (schema 18) layout. */
+  function collection(layout: "legacy" | "current", notes: { flds: string[]; tags?: string; deck: number }[], decks: Record<number, string>): Uint8Array {
+    const s = new DatabaseSync(":memory:");
+    s.exec("CREATE TABLE notes (id integer PRIMARY KEY, guid text, mid integer, mod integer, usn integer, tags text, flds text, sfld integer, csum integer, flags integer, data text)");
+    s.exec("CREATE TABLE cards (id integer PRIMARY KEY, nid integer, did integer, ord integer)");
+    if (layout === "legacy") {
+      s.exec("CREATE TABLE col (id integer PRIMARY KEY, decks text)");
+      s.prepare("INSERT INTO col VALUES (1, ?)").run(JSON.stringify(Object.fromEntries(Object.entries(decks).map(([id, name]) => [id, { id: Number(id), name }]))));
+    } else {
+      s.exec("CREATE TABLE decks (id integer PRIMARY KEY, name text, mtime_secs integer, usn integer, common blob, kind blob)");
+      // Current Anki stores the "::" of nested decks as U+001F.
+      for (const [id, name] of Object.entries(decks)) s.prepare("INSERT INTO decks (id, name) VALUES (?, ?)").run(Number(id), name.replaceAll("::", "\u001f"));
+    }
+    notes.forEach((n, i) => {
+      s.prepare("INSERT INTO notes (id, tags, flds) VALUES (?, ?, ?)").run(i + 1, n.tags ?? "", n.flds.join("\u001f"));
+      s.prepare("INSERT INTO cards (id, nid, did, ord) VALUES (?, ?, ?, 0)").run(100 + i, i + 1, n.deck);
+    });
+    const bytes = s.serialize();
+    s.close();
+    return bytes;
+  }
+
+  const notes = [
+    { flds: ["¿Qué produce la <b>mitocondria</b>?", "ATP<br><img src='a.png'>"], deck: 2 },
+    { flds: ["La {{c1::mitocondria}} produce {{c2::ATP::molécula}}", "Respiración celular"], deck: 2 },
+    { flds: ["<img src='solo-imagen.png'>", "Sin texto delante"], tags: " anatomia ", deck: 1 },
+  ];
+  const decks = { 1: "Default", 2: "Biología::Célula" };
+
+  it("reads the legacy layout: fields, HTML, decks, cloze and image-only notes", () => {
+    const apkg = zipSync({ "collection.anki2": collection("legacy", notes, decks), media: strToU8("{}") });
+    const { cards, skipped, format } = parseApkg(apkg);
+    expect(format).toBe("collection.anki2");
+    expect(skipped).toBe(1);
+    expect(cards).toEqual([
+      { front: "¿Qué produce la mitocondria?", back: "ATP", group: "Célula" },
+      { front: "La […] produce ATP", back: "La mitocondria produce ATP\n\nRespiración celular", group: "Célula" },
+      { front: "La mitocondria produce [molécula]", back: "La mitocondria produce ATP\n\nRespiración celular", group: "Célula" },
+    ]);
+  });
+
+  it("reads the current zstd layout and ignores the placeholder legacy collection", async () => {
+    const placeholder = collection("legacy", [{ flds: ["Please update to the latest Anki version", ""], deck: 1 }], { 1: "Default" });
+    const apkg = zipSync({ "collection.anki2": [placeholder, { level: 0 }], "collection.anki21b": [zstdCompressSync(collection("current", notes, decks)), { level: 0 }], meta: new Uint8Array([8, 3]) });
+    const parsed = parseApkg(apkg);
+    expect(parsed.format).toBe("collection.anki21b");
+    expect(parsed.cards.map((c) => c.group)).toEqual(["Célula", "Célula", "Célula"]);
+    const r = await importCards(db, { title: "Biología Anki", parsed });
+    expect(r).toMatchObject({ imported: 3, skipped: 1, concepts: 1 });
+    expect((await getGraph(db, r.subjectId)).concepts.map((c) => c.title)).toEqual(["Célula"]);
+  });
+
+  it("rejects what is not a package, with a message for the learner", () => {
+    expect(() => parseApkg(strToU8("no soy un zip"))).toThrow(/no es un paquete/);
+    expect(() => parseApkg(zipSync({ "otra.txt": strToU8("x") }))).toThrow(/ninguna colección/);
+    expect(() => parseApkg(zipSync({ "collection.anki2": strToU8("no es sqlite") }))).toThrow(/dañada/);
   });
 });
 

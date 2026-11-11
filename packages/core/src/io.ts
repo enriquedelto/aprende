@@ -58,7 +58,7 @@ export interface CardRow {
   group: string;
 }
 
-const stripHtml = (s: string) =>
+export const stripHtml = (s: string) =>
   s
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(div|p|li)>/gi, "\n")
@@ -130,10 +130,13 @@ export function parseCards(text: string): { cards: CardRow[]; skipped: number } 
   return { cards, skipped };
 }
 
-/** Import cards into a subject (created if no id is given), one concept per deck or tag. */
-export async function importCards(db: Database, input: { subjectId?: string | null; title?: string; text: string }) {
-  const { cards, skipped } = parseCards(input.text);
-  if (!cards.length) throw new UserError("No se ha encontrado ninguna tarjeta. Exporta desde Anki como «Notas en texto plano».");
+/**
+ * Import cards into a subject (created if no id is given), one concept per deck or tag. Takes
+ * Anki's plain-text export, or cards already read from an .apkg (`parseApkg`).
+ */
+export async function importCards(db: Database, input: { subjectId?: string | null; title?: string } & ({ text: string } | { parsed: { cards: CardRow[]; skipped: number } })) {
+  const { cards, skipped } = "parsed" in input ? input.parsed : parseCards(input.text);
+  if (!cards.length) throw new UserError("No se ha encontrado ninguna tarjeta. Exporta desde Anki como paquete (.apkg) o como «Notas en texto plano».");
   if (cards.length > 5000) throw new UserError("Demasiadas tarjetas de una vez (máximo 5000).");
   const subjectId = input.subjectId ?? (await createEmptySubject(db, input.title?.trim() || "Importado de Anki"));
   if (!input.subjectId) await db.update(subjects).set({ origin: "anki" }).where(eq(subjects.id, subjectId));

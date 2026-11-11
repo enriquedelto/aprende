@@ -27,7 +27,7 @@ docker/             imagen, compose, copias y despliegue
 
 ```bash
 pnpm install
-pnpm test               # 95 tests: núcleo, ítems, casos de uso, ingesta
+pnpm test               # 98 tests: núcleo, ítems, casos de uso, ingesta, Anki
 pnpm typecheck
 pnpm check:evidence
 pnpm --filter @aprende/web build && pnpm --filter @aprende/web e2e   # 14 pruebas en navegador
@@ -38,6 +38,6 @@ Arrancar en local sin servidor, desplegar en el NUC, activar la IA y restaurar c
 ## Estado y límites conocidos
 
 Desplegada en el NUC con Docker y accesible por Tailscale en `https://nuc.tu-tailnet.ts.net:8440`.
-Lo que está comprobado con pruebas automáticas usa IA simulada. Queda por comprobar con uso real: la calidad del contenido generado con la suscripción, los avisos push y los diagramas.
-No se admiten archivos `.apkg` de Anki (sí su exportación en texto), ni se descargan transcripciones de vídeo (se pegan).
+Las pruebas automáticas usan IA simulada. Con la IA real (suscripción) se ha pasado `ai:smoke` una vez: genera el mapa, la lección y las preguntas, las verifica a ciegas, corrige con rúbrica y el tutor no da la solución. La calidad del contenido a la larga, los avisos push y los diagramas quedan por comprobar con uso real.
+De Anki se importa `.apkg` (solo texto: sin multimedia ni historial) y texto plano; se exporta en texto plano. Las transcripciones de vídeo se pegan, no se descargan.
 La aplicación no ha sido evaluada en ningún estudio; el informe «¿Está funcionando?» compara lo previsto con lo que ocurre con tus propios datos.

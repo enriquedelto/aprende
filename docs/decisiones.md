@@ -18,9 +18,11 @@ Registro breve de decisiones de arquitectura. Un cambio de esquema o de polític
 | D12 | 2026-11-11 | Las tarjetas propias son ítems con origen `user`, sin tabla aparte | Se programan y miden igual que el resto |
 | D13 | 2026-11-11 | El registro de evidencia se genera de `docs/evidencia.md` a código (`evidence-rows.ts`), sin tabla | Una sola fuente de verdad, comprobada por `pnpm check:evidence` |
 | D14 | 2026-11-11 | El servidor MCP es una ruta de la web (`/api/mcp`) con token, no un paquete | Menos piezas; no puede registrar respuestas ni ver el banco reservado |
-| D15 | 2026-11-11 | Anki por texto plano (importar y exportar), sin `.apkg` | Formato nativo de Anki sin dependencias; no se importa el historial de repasos |
+| D15 | 2026-11-11 | Anki: se importa `.apkg` y texto plano; se exporta en texto plano | El paquete se lee con `node:sqlite`, `zlib` (zstd) y `fflate`, sin dependencias nativas. Solo texto: ni multimedia ni historial de repasos (la memoria se mide desde cero con los intentos propios). Exportar `.apkg` exigiría escribir el esquema interno de Anki; el texto plano lo importa Anki sin pérdida para lo que se exporta |
 | D16 | 2026-11-11 | Modo local con PGlite (`DATABASE_URL=pglite:…`) | Probar y ejecutar E2E sin servidor ni Docker |
 | D17 | 2026-11-11 | «Retenido» exige un repaso espaciado superado después de demostrar | Que la práctica caiga en días distintos no es retención |
 | D18 | 2026-11-11 | Práctica de consolidación y comprobación en la misma sesión al cruzar el umbral | Esperar a que venzan los repasos retrasaba semanas el desbloqueo |
 | D19 | 2026-11-11 | Las URL de fuentes no pueden apuntar a la red interna, ni por redirección | El servidor vive en la red de casa |
 | D20 | 2026-11-11 | Transcripciones de vídeo pegadas a mano | La descarga automática es frágil; no se promete lo que no se hace |
+| D21 | 2026-11-11 | Las subidas van por route handlers y `proxyClientMaxBodySize` = 105 MB | Las server actions cortan en 1 MB y, con `proxy.ts`, Next trunca sin avisar los cuerpos de más de 10 MB |
+| D22 | 2026-11-11 | `AI_LOCAL_LOGIN=1` usa la sesión de Claude Code ya iniciada en la máquina, solo en desarrollo | Probar con IA real (`ai:check`, `ai:smoke`) sin leer ni copiar ningún token |

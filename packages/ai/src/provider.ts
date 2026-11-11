@@ -260,7 +260,10 @@ export class SubscriptionProvider implements AiProvider {
     let structured: unknown;
     let usage: AiUsage = { inputTokens: 0, outputTokens: 0, costUsd: null, durationMs: 0, model: this.model };
     const toolCalls: { name: string; input: unknown }[] = [];
+    const debug = process.env.AI_DEBUG === "1";
     for await (const m of q) {
+      if (debug && m.type === "system" && m.subtype === "init") console.error(`[ai] init model=${m.model} tools=${m.tools.join(",") || "-"} mcp=${m.mcp_servers.map((s) => s.name).join(",") || "-"} cwd=${m.cwd}`);
+      if (debug && m.type === "result") console.error(`[ai] result turns=${m.num_turns} usage=${JSON.stringify({ in: m.usage.input_tokens, cacheWrite: m.usage.cache_creation_input_tokens, cacheRead: m.usage.cache_read_input_tokens, out: m.usage.output_tokens })}`);
       if (m.type === "stream_event") {
         const ev = m.event;
         if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
@@ -422,7 +425,9 @@ export function createProvider(backend: Backend = (process.env.AI_BACKEND as Bac
     return new ApiProvider();
   }
   if (backend === "mock") return new MockProvider(defaultMockHandlers());
-  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) throw new AiError("Falta CLAUDE_CODE_OAUTH_TOKEN (genéralo con `claude setup-token`)", "auth");
+  // AI_LOCAL_LOGIN=1: development only, on a machine where Claude Code is already signed in. The
+  // SDK then uses that session; no token is read or copied by the app.
+  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN && process.env.AI_LOCAL_LOGIN !== "1") throw new AiError("Falta CLAUDE_CODE_OAUTH_TOKEN (genéralo con `claude setup-token`)", "auth");
   return new SubscriptionProvider();
 }
 

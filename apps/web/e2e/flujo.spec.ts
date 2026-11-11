@@ -1,4 +1,21 @@
+import { DatabaseSync } from "node:sqlite";
+import { zstdCompressSync } from "node:zlib";
 import { expect, test, type Cookie, type Page } from "@playwright/test";
+import { zipSync } from "fflate";
+
+/** A small .apkg as current Anki writes it: zstd-compressed collection.anki21b, decks table. */
+function ankiPackage(): Uint8Array {
+  const s = new DatabaseSync(":memory:");
+  s.exec("CREATE TABLE notes (id integer PRIMARY KEY, tags text, flds text); CREATE TABLE cards (id integer PRIMARY KEY, nid integer, did integer, ord integer); CREATE TABLE decks (id integer PRIMARY KEY, name text)");
+  s.exec("INSERT INTO decks VALUES (2, 'Geografía\u001fEuropa')");
+  ["¿Río de Lisboa?\u001fTajo", "El {{c1::Danubio}} pasa por Viena\u001f"].forEach((flds, i) => {
+    s.prepare("INSERT INTO notes VALUES (?, '', ?)").run(i + 1, flds);
+    s.prepare("INSERT INTO cards VALUES (?, ?, 2, 0)").run(10 + i, i + 1);
+  });
+  const bytes = s.serialize();
+  s.close();
+  return zipSync({ "collection.anki21b": [zstdCompressSync(bytes), { level: 0 }] });
+}
 
 /**
  * The whole path a learner follows, with simulated AI: account → subject → content → session with
@@ -240,9 +257,16 @@ test("ajustes, evidencia, importación y exportación", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Capitales" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Importadas/ })).toBeVisible();
 
+  // An Anki package in the current format (zstd collection), uploaded as a file.
+  await page.goto("/ajustes/importar");
+  await page.getByLabel("Paquete .apkg o texto exportado (.txt)").setInputFiles({ name: "Rios.apkg", mimeType: "application/octet-stream", buffer: Buffer.from(ankiPackage()) });
+  await page.getByRole("button", { name: "Importar" }).click();
+  await expect(page.getByRole("heading", { name: "Rios" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Europa/ })).toBeVisible();
+
   const dump = await (await page.request.get("/api/export")).json();
   expect(dump.format).toBe("aprende-export");
-  expect(dump.subjects.length).toBe(2);
+  expect(dump.subjects.length).toBe(3);
   expect(dump.attempts.length).toBeGreaterThan(2);
   const cards = await (await page.request.get(`/api/export/cards/${subjectUrl.split("/").pop()}`)).text();
   expect(cards).toContain("#separator:tab");
