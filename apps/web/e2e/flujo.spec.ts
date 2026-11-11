@@ -127,6 +127,9 @@ test("una sesión: lección, pista, acierto, fallo que vuelve y resumen", async 
   await expect(diagram.locator("svg")).toBeVisible({ timeout: 15_000 });
   await expect(diagram.locator("svg")).toContainText("Resultado");
   await expect(page.getByText("Diagrama roto")).toHaveCount(0);
+  // Mermaid draws a "Syntax error" diagram by default; nothing of it may reach the page.
+  await expect(page.getByText(/Syntax error/i)).toHaveCount(0);
+  expect(await page.content()).not.toMatch(/Syntax error|No diagram type detected/i);
   await page.getByRole("button", { name: "Ya lo he leído: preguntadme" }).click();
 
   // The solution and the misconception labels are not in the page before answering.

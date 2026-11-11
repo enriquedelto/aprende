@@ -27,6 +27,8 @@ RUN pnpm --filter @aprende/web build && rm -rf apps/web/.next/cache
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store CI=1 pnpm install --prod --frozen-lockfile --offline
 
 FROM base AS runtime
+# deploy.sh prunes old images of the app by this label, and nothing else.
+LABEL app=aprende
 # pg_dump: snapshot before migrating. tini: signals.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl tini \

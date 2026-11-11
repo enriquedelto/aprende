@@ -7,7 +7,7 @@ import { z } from "zod";
 
 export const PROMPT_VERSIONS = {
   concept_map: "1",
-  lesson: "1",
+  lesson: "2",
   items: "1",
   verify_item: "1",
   grade_open: "1",
@@ -42,7 +42,7 @@ ${DATA_RULE} ${LANG(language)}`,
 - Empieza con una pregunta previa que el alumno intentará antes de leer.
 - Un ejemplo concreto antes de la abstracción. Sin relleno, anécdotas ni adornos.
 - Para procedimientos, incluye un ejemplo resuelto paso a paso (tipo "worked").
-- Un diagrama solo si aclara una relación; en Mermaid válido y sencillo (flowchart o sequenceDiagram).
+- Un diagrama solo si aclara una relación; en Mermaid válido y sencillo (flowchart o sequenceDiagram). En body va solo el código Mermaid, empezando por «flowchart» o «sequenceDiagram»: sin bloque de código ni comillas invertidas.
 - Entre 250 y 500 palabras en total. Markdown simple; fórmulas en LaTeX entre $…$.
 - Cubre exactamente los objetivos indicados, apoyándote en los prerrequisitos ya dominados.
 - Si se dan fuentes, no afirmes nada que no esté en ellas.

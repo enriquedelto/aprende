@@ -11,7 +11,19 @@ export type LessonBlock =
   | { type: "diagram"; mermaid: string; caption: string }
   | { type: "retrieval"; objectiveId: string };
 
-/** Mermaid is loaded only when a lesson has a diagram; a diagram that fails to parse is simply left out. */
+/** Models often wrap the diagram in a ```mermaid fence, which Mermaid does not accept. */
+export const mermaidSource = (s: string) =>
+  s
+    .trim()
+    .replace(/^```\s*(mermaid)?\s*\n?/i, "")
+    .replace(/\n?```\s*$/, "")
+    .trim();
+
+/**
+ * Mermaid is loaded only when a lesson has a diagram; a diagram that fails to parse is simply left
+ * out. By default Mermaid does not throw on a syntax error: it draws a "Syntax error" diagram into
+ * the page. Hence the parse check first and suppressErrorRendering.
+ */
 function Diagram({ source, caption }: { source: string; caption: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -19,12 +31,17 @@ function Diagram({ source, caption }: { source: string; caption: string }) {
   useEffect(() => {
     let alive = true;
     void (async () => {
+      const text = mermaidSource(source);
       try {
         const mermaid = (await import("mermaid")).default;
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: document.documentElement.classList.contains("dark") ? "dark" : "neutral" });
-        const { svg } = await mermaid.render(`d${id}`, source);
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true, theme: document.documentElement.classList.contains("dark") ? "dark" : "neutral" });
+        if (!text || !(await mermaid.parse(text, { suppressErrors: true }))) throw new Error("diagrama no válido");
+        const { svg } = await mermaid.render(`d${id}`, text);
         if (alive && ref.current) ref.current.innerHTML = svg;
       } catch {
+        // render() works in a temporary element in <body>; make sure nothing of it is left behind.
+        document.getElementById(`d${id}`)?.remove();
+        document.getElementById(`dd${id}`)?.remove();
         if (alive) setFailed(true);
       }
     })();

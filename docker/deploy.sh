@@ -22,9 +22,19 @@ git ls-files | ssh "$HOST" 'cd ~/aprende && cat > .deployed-files.new
 ssh "$HOST" "set -e; cd ~/aprende/docker
   test -f .env || { echo 'Falta ~/aprende/docker/.env (copia .env.example)'; exit 1; }
   mkdir -p data/uploads data/backups data/postgres
-  nohup sh -c 'APP_VERSION=$VERSION docker compose up -d --build --remove-orphans; echo FIN \$?' > ~/aprende/deploy.log 2>&1 &
+  # Después del build se limpia (el disco del NUC va justo): la imagen anterior de Aprende y las capas
+  # de build, pero NO el almacén de pnpm (cache mount): así el siguiente build no vuelve a descargar
+  # ~830 paquetes. La limpieza no toca imágenes ni cachés de otros proyectos salvo capas de build sin uso.
+  nohup sh -c 'start=\$(date +%s); APP_VERSION=$VERSION docker compose up -d --build --remove-orphans; rc=\$?
+    docker image prune -f --filter label=app=aprende >/dev/null 2>&1
+    docker builder prune -af --filter type=regular >/dev/null 2>&1
+    echo \"Duración: \$(( (\$(date +%s) - start) / 60 )) min · disco: \$(df -h / | awk \"NR==2{print \\\$5}\")\"
+    echo FIN \$rc' > ~/aprende/deploy.log 2>&1 &
   echo 'Desplegando $VERSION en segundo plano (tail -f ~/aprende/deploy.log)'"
-# Espera al final (hasta 25 min) y muestra el estado.
-ssh "$HOST" 'for i in $(seq 1 300); do grep -q "^FIN " ~/aprende/deploy.log && break; sleep 5; done
-  grep -E "ERROR|^FIN " ~/aprende/deploy.log | tail -5
+# Espera al final (hasta 30 min) con conexiones cortas: una sola sesión SSH larga se cortaba a veces.
+for i in $(seq 1 120); do
+  ssh -o ConnectTimeout=10 "$HOST" 'grep -q "^FIN " ~/aprende/deploy.log' 2>/dev/null && break
+  sleep 15
+done
+ssh "$HOST" 'grep -E "ERROR|^Duración|^FIN " ~/aprende/deploy.log | tail -5
   cd ~/aprende/docker && docker compose ps -a --format "{{.Service}}|{{.State}}|{{.Status}}"'

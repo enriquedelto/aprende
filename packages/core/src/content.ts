@@ -35,13 +35,21 @@ export function assignPools<T extends { family: string; transfer: boolean }>(lis
   return out;
 }
 
+/** Models often wrap Mermaid in a ```mermaid fence, which Mermaid does not accept. */
+export const stripFence = (s: string) =>
+  s
+    .trim()
+    .replace(/^```\s*(mermaid)?\s*\n?/i, "")
+    .replace(/\n?```\s*$/, "")
+    .trim();
+
 function toBlocks(draft: { prequestion: string; blocks: { type: string; title: string; body: string; steps: string[] }[] }, objectiveIds: string[]): LessonBlock[] {
   const blocks: LessonBlock[] = [{ type: "prequestion", text: draft.prequestion }];
   for (const b of draft.blocks) {
     if (b.type === "text") blocks.push({ type: "text", markdown: b.title ? `### ${b.title}\n\n${b.body}` : b.body });
     else if (b.type === "example") blocks.push({ type: "example", title: b.title, markdown: b.body });
     else if (b.type === "worked" && b.steps.length) blocks.push({ type: "worked", title: b.title, steps: b.steps });
-    else if (b.type === "diagram" && b.body.trim()) blocks.push({ type: "diagram", mermaid: b.body, caption: b.title });
+    else if (b.type === "diagram" && b.body.trim()) blocks.push({ type: "diagram", mermaid: stripFence(b.body), caption: b.title });
   }
   // Every lesson ends with retrieval of what it taught (E01).
   for (const id of objectiveIds) blocks.push({ type: "retrieval", objectiveId: id });

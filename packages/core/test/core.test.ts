@@ -9,6 +9,7 @@ import {
   answer,
   answerPlacement,
   assignPools,
+  stripFence,
   conceptsNeedingContent,
   createExam,
   createSubjectFromTopic,
@@ -134,6 +135,13 @@ describe("generating content", () => {
     expect(regenerated.items.stored).toBe(14);
     expect((await db.select().from(aiUsage)).length).toBe(before);
     expect((await db.select().from(generationRuns)).length).toBe(runs);
+  });
+
+  it("stores Mermaid without the code fence the model sometimes adds", () => {
+    const src = "flowchart LR\n  A --> B";
+    expect(stripFence("```mermaid\n" + src + "\n```")).toBe(src);
+    expect(stripFence("```\n" + src + "\n```  ")).toBe(src);
+    expect(stripFence(src)).toBe(src);
   });
 
   it("splits variants so a family keeps practice items and transfer probes stay available", () => {
