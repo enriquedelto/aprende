@@ -2,7 +2,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { PgBoss } from "pg-boss";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { createProvider, type AiProvider } from "@aprende/ai";
 import { dueReminder, generateConceptContent, isAiPause, JOBS, listPushSubscriptions, logJob, removePushSubscription, runGradePending, runNightlyGeneration, weeklySummaryMessage, type Ctx, type JobName, type JobPayloads, type PushMessage, type SourceLookup } from "@aprende/core";
 import { and, backups, concepts, eq, sources, sql, type Database } from "@aprende/db";
