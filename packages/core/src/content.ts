@@ -35,6 +35,23 @@ export function assignPools<T extends { family: string; transfer: boolean }>(lis
   return out;
 }
 
+/** Parallel AI calls allowed at once (AI_CONCURRENCY, default 3): each one is a client process. */
+export const aiConcurrency = () => Math.max(1, Math.min(8, Number(process.env.AI_CONCURRENCY ?? 3) || 3));
+
+/** Map with at most `limit` promises running; results keep the input order. Rejects on the first error. */
+export async function mapLimit<T, R>(list: T[], limit: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(list.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const i = next++;
+      out[i] = await fn(list[i]!, i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
+  return out;
+}
+
 /** Models often wrap Mermaid in a ```mermaid fence, which Mermaid does not accept. */
 export const stripFence = (s: string) =>
   s
@@ -83,29 +100,37 @@ export async function generateConceptContent(c: Ctx, conceptId: string, opts: Ge
   const prerequisites = graph.concepts.filter((x) => prereqIds.includes(x.id)).map((x) => x.title);
   const language = subject?.language ?? "es";
 
-  if (!existingLesson) {
-    const { lesson, runId } = await generateLesson(c, { concept: concept.title, summary: concept.summary, objectives: objs.map((o) => o.statement), prerequisites, language, sources });
+  // The lesson and the items do not depend on each other: ask for both at once. If one fails, the
+  // other is not lost: every AI result is cached by input, so the retry gets it back for free.
+  const needItems = (existingItems?.n ?? 0) === 0;
+  const [perObjective, reservedShare] = needItems ? await Promise.all([getSetting(c.db, "content.itemsPerObjective"), getSetting(c.db, "content.reservedShare")]) : [0, 0];
+  const [lessonOut, gen] = await Promise.all([
+    existingLesson ? null : generateLesson(c, { concept: concept.title, summary: concept.summary, objectives: objs.map((o) => o.statement), prerequisites, language, sources }),
+    needItems ? generateItems(c, { concept: concept.title, summary: concept.summary, objectives: objs.map((o) => ({ statement: o.statement, bloom: o.bloom })), language, perObjective, sources }) : null,
+  ]);
+
+  if (lessonOut) {
+    const { lesson, runId } = lessonOut;
     const [l] = await c.db.insert(lessons).values({ conceptId, title: lesson.title }).returning({ id: lessons.id });
     const [v] = await c.db.insert(lessonVersions).values({ lessonId: l!.id, version: 1, blocks: toBlocks(lesson, objs.map((o) => o.id)), promptVersion: PROMPT_VERSIONS.lesson, runId }).returning({ id: lessonVersions.id });
     if (passages.length) await c.db.insert(citations).values(passages.map((p) => ({ targetType: "lesson_version" as const, targetId: v!.id, sourceId: p.sourceId, chunkId: p.chunkId, quote: p.text.slice(0, 280) })));
     report.lesson = true;
   }
 
-  if ((existingItems?.n ?? 0) === 0) {
-    const perObjective = await getSetting(c.db, "content.itemsPerObjective");
-    const reservedShare = await getSetting(c.db, "content.reservedShare");
-    const gen = await generateItems(c, { concept: concept.title, summary: concept.summary, objectives: objs.map((o) => ({ statement: o.statement, bloom: o.bloom })), language, perObjective, sources });
+  if (gen) {
     report.items.rejected = gen.rejected.length;
     const pooled = assignPools<ValidItem>(gen.items, reservedShare);
+    // Blind second passes are independent: a few at a time (each is a client process on the server).
+    const verdicts = opts.verify === false ? pooled.map(() => ({ status: "verified" as const, note: "Sin segunda pasada" })) : await mapLimit(pooled, aiConcurrency(), (it) => verifyItem(c, it));
     const familyIds = new Map<string, string>();
-    for (const it of pooled) {
+    for (const [i, it] of pooled.entries()) {
       const objective = objs[it.objectiveIndex]!;
       const familyKey = `${objective.id}:${it.family}`;
       if (!familyIds.has(familyKey)) {
         const [f] = await c.db.insert(itemFamilies).values({ objectiveId: objective.id, description: it.family }).returning({ id: itemFamilies.id });
         familyIds.set(familyKey, f!.id);
       }
-      const verdict = opts.verify === false ? { status: "verified" as const, note: "Sin segunda pasada" } : await verifyItem(c, it);
+      const verdict = verdicts[i]!;
       const [row] = await c.db
         .insert(items)
         .values({

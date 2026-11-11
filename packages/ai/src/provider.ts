@@ -288,7 +288,7 @@ export class SubscriptionProvider implements AiProvider {
       if (debug && m.type === "user" && Array.isArray(m.message.content))
         for (const b of m.message.content as { type: string; is_error?: boolean; content?: unknown }[])
           if (b.type === "tool_result" && b.is_error) console.error(`[ai] rechazado: ${JSON.stringify(b.content).slice(0, 600)}`);
-      if (debug && m.type === "result") console.error(`[ai] result turns=${m.num_turns} usage=${JSON.stringify({ in: m.usage.input_tokens, cacheWrite: m.usage.cache_creation_input_tokens, cacheRead: m.usage.cache_read_input_tokens, out: m.usage.output_tokens })}`);
+      if (debug && m.type === "result") console.error(`[ai] result ${new Date().toISOString().slice(11, 19)} ${((Date.now() - start) / 1000).toFixed(1)}s turns=${m.num_turns} usage=${JSON.stringify({ in: m.usage.input_tokens, cacheWrite: m.usage.cache_creation_input_tokens, cacheRead: m.usage.cache_read_input_tokens, out: m.usage.output_tokens })}`);
       if (m.type === "stream_event") {
         const ev = m.event;
         if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {

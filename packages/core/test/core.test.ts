@@ -10,6 +10,7 @@ import {
   answerPlacement,
   assignPools,
   stripFence,
+  mapLimit,
   conceptsNeedingContent,
   createExam,
   createSubjectFromTopic,
@@ -135,6 +136,20 @@ describe("generating content", () => {
     expect(regenerated.items.stored).toBe(14);
     expect((await db.select().from(aiUsage)).length).toBe(before);
     expect((await db.select().from(generationRuns)).length).toBe(runs);
+  });
+
+  it("runs AI calls a few at a time and keeps the order of the results", async () => {
+    let running = 0;
+    let peak = 0;
+    const out = await mapLimit([30, 5, 20, 1, 10], 2, async (ms, i) => {
+      peak = Math.max(peak, ++running);
+      await new Promise((r) => setTimeout(r, ms));
+      running -= 1;
+      return i;
+    });
+    expect(out).toEqual([0, 1, 2, 3, 4]);
+    expect(peak).toBe(2);
+    await expect(mapLimit([1, 2], 2, async (x) => (x === 2 ? Promise.reject(new Error("falla")) : x))).rejects.toThrow("falla");
   });
 
   it("stores Mermaid without the code fence the model sometimes adds", () => {
