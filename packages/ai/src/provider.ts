@@ -37,6 +37,28 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     });
   });
 
+/**
+ * Give up on a call that takes too long. The subscription client can stall without failing; left
+ * alone, that would hold a worker job until pg-boss expires it (hours) or a web request forever.
+ * The abort reaches the SDK, which stops its subprocess. Not retried: a stall rarely clears at once.
+ */
+export async function withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal, ms = Number(process.env.AI_TIMEOUT_MS ?? 6 * 60_000)): Promise<T> {
+  const ctrl = new AbortController();
+  const signal = outer ? AbortSignal.any([outer, ctrl.signal]) : ctrl.signal;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctrl.abort();
+      reject(new AiError(`La IA no respondió en ${Math.round(ms / 1000)} s`, "overloaded", false));
+    }, ms);
+  });
+  try {
+    return await Promise.race([fn(signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Exponential backoff with jitter for 429/529/overloaded. */
 export async function withRetry<T>(fn: () => Promise<T>, opts: { retries?: number; baseMs?: number; signal?: AbortSignal } = {}): Promise<T> {
   const retries = opts.retries ?? 4;
@@ -263,6 +285,9 @@ export class SubscriptionProvider implements AiProvider {
     const debug = process.env.AI_DEBUG === "1";
     for await (const m of q) {
       if (debug && m.type === "system" && m.subtype === "init") console.error(`[ai] init model=${m.model} tools=${m.tools.join(",") || "-"} mcp=${m.mcp_servers.map((s) => s.name).join(",") || "-"} cwd=${m.cwd}`);
+      if (debug && m.type === "user" && Array.isArray(m.message.content))
+        for (const b of m.message.content as { type: string; is_error?: boolean; content?: unknown }[])
+          if (b.type === "tool_result" && b.is_error) console.error(`[ai] rechazado: ${JSON.stringify(b.content).slice(0, 600)}`);
       if (debug && m.type === "result") console.error(`[ai] result turns=${m.num_turns} usage=${JSON.stringify({ in: m.usage.input_tokens, cacheWrite: m.usage.cache_creation_input_tokens, cacheRead: m.usage.cache_read_input_tokens, out: m.usage.output_tokens })}`);
       if (m.type === "stream_event") {
         const ev = m.event;
@@ -295,7 +320,9 @@ export class SubscriptionProvider implements AiProvider {
           structured = m.structured_output;
           if (!text) text = m.result;
         } else {
-          throw new AiError(`La IA no terminó (${m.subtype})`, m.subtype === "error_max_structured_output_retries" ? "invalid_output" : "unknown");
+          // Running out of turns in a structured call means the output kept failing the schema.
+          const invalid = m.subtype === "error_max_structured_output_retries" || m.subtype === "error_max_turns";
+          throw new AiError(`La IA no terminó (${m.subtype})`, invalid ? "invalid_output" : "unknown");
         }
       }
     }
@@ -305,23 +332,33 @@ export class SubscriptionProvider implements AiProvider {
   async structured<S extends z.ZodType>(req: StructuredRequest<S>) {
     const sdk = await loadAgentSdk();
     const start = Date.now();
+    // A good call takes 2 turns (the StructuredOutput tool call, then the end). Each output that
+    // fails the schema costs one more; long outputs (a batch of items, a lesson) sometimes need a
+    // retry, and 3 turns left no room for it (seen with real AI on 2026-11-11).
     const out = await withRetry(
       () =>
-        this.collect(
-          sdk.query({
-            prompt: this.prompt(req.content),
-            options: {
-              ...this.baseOptions(req.signal, req.model),
-              systemPrompt: req.system,
-              effort: req.effort ?? "medium",
-              maxTurns: 3,
-              outputFormat: { type: "json_schema", schema: jsonSchemaFor(req.schema) },
-            },
-          }),
-          start,
+        withTimeout(
+          (signal) =>
+            this.collect(
+              sdk.query({
+                prompt: this.prompt(req.content),
+                options: {
+                  ...this.baseOptions(signal, req.model),
+                  systemPrompt: req.system,
+                  effort: req.effort ?? "medium",
+                  maxTurns: 6,
+                  outputFormat: { type: "json_schema", schema: jsonSchemaFor(req.schema) },
+                },
+              }),
+              start,
+            ),
+          req.signal,
         ),
       { signal: req.signal },
-    );
+    ).catch((e: unknown) => {
+      if (e instanceof AiError) throw new AiError(`${e.message} en «${req.feature}»`, e.code, e.retryable);
+      throw e;
+    });
     return { data: parseStructured(req.schema, out.structured ?? out.text), usage: out.usage };
   }
 
@@ -348,21 +385,25 @@ export class SubscriptionProvider implements AiProvider {
       : "";
     const out = await withRetry(
       () =>
-        this.collect(
-          sdk.query({
-            prompt: this.prompt(req.message),
-            options: {
-              ...this.baseOptions(req.signal, req.model),
-              systemPrompt: req.system + transcript,
-              effort: req.effort ?? "medium",
-              maxTurns: req.maxTurns ?? 8,
-              includePartialMessages: true,
-              mcpServers: { aprende: server },
-              allowedTools: req.tools.map((t) => `mcp__aprende__${t.name}`),
-            },
-          }),
-          start,
-          { text: req.onText, tool: req.onToolCall },
+        withTimeout(
+          (signal) =>
+            this.collect(
+              sdk.query({
+                prompt: this.prompt(req.message),
+                options: {
+                  ...this.baseOptions(signal, req.model),
+                  systemPrompt: req.system + transcript,
+                  effort: req.effort ?? "medium",
+                  maxTurns: req.maxTurns ?? 8,
+                  includePartialMessages: true,
+                  mcpServers: { aprende: server },
+                  allowedTools: req.tools.map((t) => `mcp__aprende__${t.name}`),
+                },
+              }),
+              start,
+              { text: req.onText, tool: req.onToolCall },
+            ),
+          req.signal,
         ),
       { signal: req.signal, retries: 2 },
     );
