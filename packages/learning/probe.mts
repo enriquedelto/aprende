@@ -1,0 +1,15 @@
+import * as F from "ts-fsrs";
+console.log(Object.keys(F).join(","));
+const now = new Date("2026-01-01T00:00:00Z");
+const s = await F.DefaultScheduler({ desiredRetention: 0.9, enableFuzz: false } as any);
+console.log("sched keys", Object.keys(s), Object.getOwnPropertyNames(Object.getPrototypeOf(s)));
+const c = s.newCard({ now, cardId: "obj-1" } as any);
+console.log(c);
+const r = s.review({ card: c, grade: F.Rating.Good, now });
+console.log(r.card, r.revlog);
+const later = new Date("2026-01-03T00:00:00Z");
+const r2 = s.review({ card: r.card, grade: F.Rating.Good, now: new Date(r.card.dueAt) });
+console.log(r2.card);
+const el = s.chrono.difference(r2.card.lastReviewAt, new Date(+new Date(r2.card.dueAt)));
+console.log("elapsed", el, "R", s.model.forgettingCurve(r2.card as any, el));
+console.log("config", (s as any).config);

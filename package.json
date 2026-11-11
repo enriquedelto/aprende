@@ -1,0 +1,22 @@
+{
+  "name": "aprende",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @aprende/web dev",
+    "build": "pnpm --filter @aprende/web build",
+    "worker": "pnpm --filter @aprende/worker start",
+    "test": "vitest run",
+    "typecheck": "pnpm -r typecheck",
+    "check:evidence": "tsx scripts/check-evidence.ts",
+    "db:generate": "pnpm --filter @aprende/db generate",
+    "db:migrate": "pnpm --filter @aprende/db migrate"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
+  }
+}
