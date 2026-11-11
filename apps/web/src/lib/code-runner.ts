@@ -1,8 +1,10 @@
-"use client";
 /**
  * Runs learner code against the item tests inside a Web Worker (D10): never on the server, never
  * on the main thread, and killed after a time limit so an infinite loop cannot freeze the page.
- * Python runs on Pyodide loaded from the CDN on first use; JavaScript runs natively.
+ * Python runs on Pyodide, loaded from the CDN on first use; JavaScript runs natively.
+ *
+ * Pyodide needs a module worker (its loader is an ES module; classic workers with importScripts
+ * are not supported). Each test runs in a fresh namespace so tests cannot affect one another.
  */
 export interface TestResult {
   name: string;
@@ -10,7 +12,8 @@ export interface TestResult {
   message?: string;
 }
 
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+export const PYODIDE_VERSION = "314.0.7";
+const PYODIDE = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/pyodide.mjs`;
 
 const JS_WORKER = `
 self.onmessage = (e) => {
@@ -24,23 +27,24 @@ self.onmessage = (e) => {
 };`;
 
 const PY_WORKER = `
-importScripts("${PYODIDE}pyodide.js");
-let ready = null;
+import { loadPyodide } from "${PYODIDE}";
+const ready = loadPyodide();
 self.onmessage = async (e) => {
   const { code, tests } = e.data;
   try {
-    ready = ready || loadPyodide({ indexURL: "${PYODIDE}" });
     const py = await ready;
+    const dict = py.globals.get("dict");
     const results = [];
     for (const t of tests) {
+      const ns = dict();
       try {
-        const ns = py.globals.get("dict")();
         await py.runPythonAsync(code + "\\n" + t.code, { globals: ns });
-        ns.destroy();
         results.push({ name: t.name, passed: true });
       } catch (err) {
         const lines = String(err && err.message || err).trim().split("\\n");
         results.push({ name: t.name, passed: false, message: lines[lines.length - 1] });
+      } finally {
+        ns.destroy();
       }
     }
     self.postMessage({ results });
@@ -49,10 +53,13 @@ self.onmessage = async (e) => {
   }
 };`;
 
-export function runTests(language: "python" | "javascript", code: string, tests: { name: string; code: string }[], timeoutMs = language === "python" ? 30_000 : 5_000): Promise<TestResult[]> {
+export const workerSource = (language: "python" | "javascript") => ({ source: language === "python" ? PY_WORKER : JS_WORKER, module: language === "python" });
+
+export function runTests(language: "python" | "javascript", code: string, tests: { name: string; code: string }[], timeoutMs = language === "python" ? 45_000 : 5_000): Promise<TestResult[]> {
   return new Promise((resolve) => {
-    const url = URL.createObjectURL(new Blob([language === "python" ? PY_WORKER : JS_WORKER], { type: "text/javascript" }));
-    const worker = new Worker(url);
+    const { source, module } = workerSource(language);
+    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    const worker = new Worker(url, module ? { type: "module" } : undefined);
     const failAll = (message: string) => resolve(tests.map((t) => ({ name: t.name, passed: false, message })));
     const done = () => {
       clearTimeout(timer);

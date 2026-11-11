@@ -30,9 +30,7 @@ Son borradores sin pasar por pruebas de evaluación de skills; se afinan con el 
 | ingesta-embeddings | Documentación de Transformers.js (API de pipelines) y README de unpdf, leídos el 2026-11-11; comprobado con el modelo real en local |
 | aprende-operacion | Scripts de `docker/` (adaptados de Nutria) y lo aprendido al montar el proyecto |
 
-## Sin skill propia todavía
-
-Pyodide, KaTeX + mathjs, Mermaid y PWA con serwist se usan siguiendo el código de Nutria o API estables, sin haber leído su documentación en esta sesión. Si se amplía alguna de esas partes, primero hay que leer la documentación oficial y escribir la skill.
+| navegador-codigo-mates | Guía de Pyodide para web workers, seguridad de mathjs y clase Serwist, leídas el 2026-11-11; ejecutores comprobados en navegador (`e2e/navegador.spec.ts`). KaTeX y Mermaid: solo API básica, sin leer su documentación |
 
 ## Integradas en Claude Code (no se copian)
 `claude-api` (Agent SDK y API), `dataviz`, `skill-creator`, `code-review`, `security-review`.
