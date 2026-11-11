@@ -13,13 +13,13 @@ export interface ObjectiveInfo {
   order: number;
 }
 
-export type EntryKind = "review" | "new" | "mastery_check" | "transfer";
+export type EntryKind = "review" | "practice" | "new" | "mastery_check" | "transfer";
 
 export interface QueueEntry {
   kind: EntryKind;
   objectiveId: string;
   conceptId: string;
-  reason: "due" | "unlocked" | "ready_for_check" | "transfer_probe";
+  reason: "due" | "consolidate" | "unlocked" | "ready_for_check" | "transfer_probe";
   /** Numbers the UI shows next to the reason. */
   detail: { retrievability?: number; pKnown?: number; overdueDays?: number };
   /** Rows of docs/evidencia.md that justify this entry. */
@@ -34,6 +34,8 @@ export interface SelectorOptions {
   /** Share of the budget kept for reviews when there is new material waiting. */
   reviewShare?: number;
   minutes?: { review: number; new: number; check: number; transfer: number };
+  /** Extra practice per concept that is started but not yet proven. */
+  practicePerConcept?: number;
   /** New material comes from at most this many concepts per session (blocked first exposure, E05). */
   maxNewConcepts?: number;
 }
@@ -110,6 +112,21 @@ export function buildSession(concepts: ConceptNode[], objectives: ObjectiveInfo[
   }
   due.sort((a, b) => (a.detail.retrievability ?? 0) - (b.detail.retrievability ?? 0));
 
+  // 1b. Concepts already started but not proven: practise them towards the check instead of waiting
+  //     for their reviews to fall due, which could take weeks (E04, E14).
+  const dueIds = new Set(due.map((d) => d.objectiveId));
+  const consolidate: QueueEntry[] = [];
+  for (const id of order) {
+    const m = masteryOf(id);
+    if (m.skipped || m.attempts === 0 || m.checkPassedAt || m.pKnown >= policy.masteryThreshold) continue;
+    const candidates = (byConcept.get(id) ?? [])
+      .filter((o) => state.memory.has(o.id) && !dueIds.has(o.id))
+      .sort((a, b) => scheduler.retrievability(state.memory.get(a.id)!, opts.now) - scheduler.retrievability(state.memory.get(b.id)!, opts.now));
+    for (const o of candidates.slice(0, opts.practicePerConcept ?? 2)) {
+      consolidate.push({ kind: "practice", objectiveId: o.id, conceptId: id, reason: "consolidate", detail: { pKnown: m.pKnown }, evidence: ["E04", "E14"], estMinutes: minutes.review });
+    }
+  }
+
   // 2. Concepts whose estimate is high but that were never proven without help.
   const checks: QueueEntry[] = [];
   for (const id of order) {
@@ -149,7 +166,7 @@ export function buildSession(concepts: ConceptNode[], objectives: ObjectiveInfo[
   }
 
   // 5. Fit the budget: reviews first, but leave room for new material so the backlog never starves progress.
-  const hasOther = fresh.length + checks.length > 0;
+  const hasOther = fresh.length + checks.length + consolidate.length > 0;
   const reviewBudget = opts.budgetMinutes * (hasOther ? (opts.reviewShare ?? 0.6) : 1);
   let used = 0;
   const take = (list: QueueEntry[], limit: number) => {
@@ -162,11 +179,12 @@ export function buildSession(concepts: ConceptNode[], objectives: ObjectiveInfo[
     return out;
   };
   const reviews = take(due, reviewBudget);
+  const pickedPractice = take(consolidate, opts.budgetMinutes);
   const pickedChecks = take(checks, opts.budgetMinutes);
   const pickedNew = take(fresh, opts.budgetMinutes);
   const pickedTransfer = take(transfer, opts.budgetMinutes);
   const moreReviews = take(due.slice(reviews.length), opts.budgetMinutes);
 
   // Warm up with interleaved retrieval, then prove, then learn new material in a block, then transfer.
-  return [...interleave([...reviews, ...moreReviews]), ...pickedChecks, ...pickedNew, ...pickedTransfer];
+  return [...interleave([...reviews, ...moreReviews, ...pickedPractice]), ...pickedChecks, ...pickedNew, ...pickedTransfer];
 }

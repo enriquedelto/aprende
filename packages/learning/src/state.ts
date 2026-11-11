@@ -49,9 +49,11 @@ export interface LearnerState {
   ability: Map<string, Ability>;
   /** `${sessionId}:${objectiveId}` already answered in that session. */
   sessionSeen: Set<string>;
+  /** Same key, when an earlier answer in the session was wrong or helped: later ones are relearning, not proof. */
+  sessionFailed: Set<string>;
 }
 
-export const emptyState = (): LearnerState => ({ memory: new Map(), mastery: new Map(), items: new Map(), ability: new Map(), sessionSeen: new Set() });
+export const emptyState = (): LearnerState => ({ memory: new Map(), mastery: new Map(), items: new Map(), ability: new Map(), sessionSeen: new Set(), sessionFailed: new Set() });
 
 export function newMastery(conceptId: string, policy: Policy = DEFAULT_POLICY): ConceptMastery {
   return {
@@ -121,8 +123,14 @@ export function applyAttempt(state: LearnerState, a: Attempt, scheduler: Schedul
   const repeat = key != null && state.sessionSeen.has(key);
   if (key) state.sessionSeen.add(key);
 
+  const relearning = key != null && state.sessionFailed.has(key);
+  const clean = a.correct && !a.solutionRevealed && a.hintsUsed === 0;
+  if (key && !clean) state.sessionFailed.add(key);
+
   const weight = evidenceWeight(a, repeat, policy);
-  const unaided = a.correct && !a.solutionRevealed && a.hintsUsed === 0 && !repeat;
+  // A right answer just after getting the same objective wrong shows short-term memory, not mastery.
+  // A second right answer on another variant (a mastery check after a clean review) still counts.
+  const unaided = clean && !relearning;
 
   // --- memory (FSRS): one review per objective per session; the first answer is the honest one (E04)
   let memory = state.memory.get(a.objectiveId) ?? null;
@@ -151,7 +159,8 @@ export function applyAttempt(state: LearnerState, a: Attempt, scheduler: Schedul
   if (unaided) {
     m.unaidedCorrect += 1;
     if (a.context === "mastery_check" || a.context === "diagnostic" || a.context === "exam") m.checkPassedAt ??= a.at;
-    if (spacedPass) m.spacedPassAt ??= a.at;
+    // "Retained" means it survived a gap after being proven, not that practice happened to be a day apart.
+    if (spacedPass && m.checkPassedAt && a.at.getTime() > m.checkPassedAt.getTime()) m.spacedPassAt ??= a.at;
     if (a.transfer) m.transferPassAt ??= a.at;
   }
   settle(m, policy);

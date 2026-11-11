@@ -178,6 +178,12 @@ describe("evidence and mastery", () => {
     expect(a.reviewLog).not.toBeNull();
     expect(b.reviewLog).toBeNull();
     expect(b.unaided).toBe(false);
+    // After a clean first answer, a second clean one in the session is still unaided evidence.
+    applyAttempt(s, attempt({ sessionId: "S2", objectiveId: "o9" }), scheduler);
+    const again = applyAttempt(s, attempt({ sessionId: "S2", objectiveId: "o9", context: "mastery_check" }), scheduler);
+    expect(again.unaided).toBe(true);
+    expect(again.reviewLog).toBeNull();
+    expect(again.weight).toBeCloseTo(0.5);
     expect(s.memory.get("o1")!.reps).toBe(1);
   });
 
