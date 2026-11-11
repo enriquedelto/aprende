@@ -8,3 +8,5 @@ export * from "./tutor";
 export * from "./insights";
 export * from "./evidence";
 export * from "./jobs";
+export * from "./queries";
+export * from "./evidence-rows";

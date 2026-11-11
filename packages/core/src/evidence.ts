@@ -13,7 +13,7 @@ export interface FeatureEvidence {
 }
 
 export const FEATURES: FeatureEvidence[] = [
-  { id: "F01", title: "Crear materia desde un tema, tus fuentes o Anki", evidence: [], experimental: "Función de producto; la calidad se controla con E26" },
+  { id: "F01", title: "Crear materia desde un tema, tus fuentes o Anki", evidence: ["E26"] },
   { id: "F02", title: "Mapa de conceptos con prerrequisitos", evidence: ["E14"] },
   { id: "F03", title: "Metas con fecha y plan de carga", evidence: ["E20"] },
   { id: "F04", title: "Diagnóstico adaptativo inicial", evidence: ["E13", "E23"] },
@@ -22,7 +22,7 @@ export const FEATURES: FeatureEvidence[] = [
   { id: "F07", title: "Tutor socrático con pistas escalonadas", evidence: ["E15", "E16"] },
   { id: "F08", title: "Modo Feynman con rúbrica congelada", evidence: ["E06"] },
   { id: "F09", title: "Sesión diaria: repasos, material nuevo e intercalado", evidence: ["E01", "E03", "E04", "E05"] },
-  { id: "F10", title: "Trece tipos de pregunta", evidence: ["E01", "E17"] },
+  { id: "F10", title: "Trece tipos de pregunta, con dificultad ajustada por tus respuestas", evidence: ["E01", "E17", "E24"] },
   { id: "F11", title: "Confianza antes de responder, feedback y malentendidos", evidence: ["E10", "E11"] },
   { id: "F12", title: "Tarjetas propias y notas", evidence: ["E01"] },
   { id: "F13", title: "Repasos sin conexión", evidence: [], experimental: "Comodidad; no cambia el método" },

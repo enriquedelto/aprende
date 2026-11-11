@@ -195,6 +195,11 @@ export async function resolveReport(c: Ctx, reportId: string, action: "restore" 
   await c.db.update(contentReports).set({ status: action === "dismiss" ? "dismissed" : "fixed", resolution, resolvedAt: nowOf(c) }).where(eq(contentReports.id, reportId));
 }
 
+/** Approve or retire an item after looking at it. */
+export async function setItemStatus(db: Database, itemId: string, status: "verified" | "retired", note: string) {
+  await db.update(items).set({ status, verifyNote: note.slice(0, 500) }).where(eq(items.id, itemId));
+}
+
 /** Correct an item by hand; it must stay structurally valid. */
 export async function editItem(db: Database, itemId: string, patch: { payload?: unknown; key?: unknown; hints?: string[]; explanation?: string }) {
   const [it] = await db.select().from(items).where(eq(items.id, itemId)).limit(1);

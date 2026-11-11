@@ -8,3 +8,5 @@ allowBuilds:
   "@node-rs/argon2": true
   "@swc/core": true
   "@parcel/watcher": true
+  onnxruntime-node: true
+  protobufjs: false

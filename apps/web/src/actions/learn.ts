@@ -95,6 +95,12 @@ export async function resolveReportAction(reportId: string, action: "restore" | 
   revalidatePath("/revision");
 }
 
+export async function itemStatusAction(itemId: string, status: "verified" | "retired") {
+  const c = await readCtx();
+  await core.setItemStatus(c.db, itemId, status, status === "verified" ? "Aprobada tras revisarla" : "Retirada en revisión");
+  revalidatePath("/revision");
+}
+
 export async function editItemAction(itemId: string, fd: FormData) {
   const c = await readCtx();
   await run(async () => {
