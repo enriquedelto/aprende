@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { budgetStatus } from "@aprende/ai";
-import { aiUsageSummary, getSettings, listSubjects, recentJobs } from "@aprende/core";
+import { aiUsageSummary, fsrsStatus, getReminder, getSettings, listSubjects, recentJobs } from "@aprende/core";
 import { PageHeader, Section } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { readCtx, requireUser } from "@/lib/session";
 import { AccountCard, SettingsForm, SubjectAdmin } from "./client";
+import { FsrsCard, ReminderCard } from "./reminder";
 
 export const metadata = { title: "Ajustes" };
 
 export default async function SettingsPage() {
   const user = await requireUser();
   const c = await readCtx();
-  const [settings, budget, usage, jobs, subjects] = await Promise.all([getSettings(c.db), budgetStatus(c.db), aiUsageSummary(c.db), recentJobs(c.db), listSubjects(c.db)]);
+  const [settings, budget, usage, jobs, subjects, reminder, fsrs] = await Promise.all([getSettings(c.db), budgetStatus(c.db), aiUsageSummary(c.db), recentJobs(c.db), listSubjects(c.db), getReminder(c.db), fsrsStatus(c.db)]);
   const backend = process.env.AI_BACKEND ?? "subscription";
   const byDay = new Map<string, { ok: number; failed: number }>();
   for (const u of usage) {
@@ -79,6 +80,8 @@ export default async function SettingsPage() {
               </Button>
             </div>
           </Card>
+          <ReminderCard reminder={reminder ? { time: reminder.time, weekdays: reminder.weekdays, enabled: reminder.enabled } : null} vapidKey={process.env.VAPID_PUBLIC_KEY ?? null} />
+          <FsrsCard status={fsrs} />
           <AccountCard name={user.name} email={user.email} />
         </div>
       </div>

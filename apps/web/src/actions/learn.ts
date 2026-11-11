@@ -272,6 +272,19 @@ export async function updatePlanAction(subjectId: string, fd: FormData) {
   revalidatePath(`/materias/${subjectId}`);
 }
 
+export async function optimizeNowAction() {
+  await readCtx();
+  await enqueue(JOBS.optimizeFsrs, {});
+}
+
+export async function resetFsrsAction() {
+  const c = await readCtx();
+  await core.resetFsrsParams(c.db);
+  // Every interval depends on the parameters: recompute the state of each subject.
+  for (const s of await core.listSubjects(c.db)) await core.rebuild(c.db, s.id);
+  revalidatePath("/ajustes");
+}
+
 export async function rebuildAction(subjectId: string) {
   const c = await readCtx();
   const r = await core.rebuild(c.db, subjectId);

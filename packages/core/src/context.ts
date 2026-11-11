@@ -20,7 +20,19 @@ export class UserError extends Error {
   }
 }
 
-export const SETTING_DEFAULTS = {
+export interface Settings {
+  "fsrs.desiredRetention": number;
+  "session.dailyMinutes": number;
+  "session.maxNew": number;
+  "ai.dailyLimit": number;
+  "ai.nightlyConcepts": number;
+  "content.itemsPerObjective": number;
+  "content.reservedShare": number;
+  "app.language": string;
+  "app.timezone": string;
+}
+
+export const SETTING_DEFAULTS: Settings = {
   "fsrs.desiredRetention": 0.9,
   "session.dailyMinutes": 20,
   "session.maxNew": 8,
@@ -30,7 +42,7 @@ export const SETTING_DEFAULTS = {
   "content.reservedShare": 0.25,
   "app.language": "es",
   "app.timezone": "Europe/Madrid",
-} as const;
+};
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 
 export async function getSetting<K extends SettingKey>(db: Database, key: K): Promise<(typeof SETTING_DEFAULTS)[K]> {

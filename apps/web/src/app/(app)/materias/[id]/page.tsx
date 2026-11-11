@@ -57,6 +57,11 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
             <Link href={`/materias/${id}/${href}`}>{label}</Link>
           </Button>
         ))}
+        <Button asChild variant="ghost" size="sm">
+          <a href={`/api/export/cards/${id}`} download>
+            Exportar tarjetas para Anki
+          </a>
+        </Button>
       </nav>
 
       <div className="grid gap-4 lg:grid-cols-3">
