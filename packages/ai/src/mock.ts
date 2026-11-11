@@ -42,6 +42,9 @@ export function defaultMockHandlers(): Record<string, MockHandler> {
           { type: "example", title: "Un caso concreto", body: `Ejemplo simulado de **${concept}**.`, steps: [] },
           { type: "text", title: "La idea", body: `Explicación simulada de ${concept}.`, steps: [] },
           { type: "worked", title: "Paso a paso", body: "", steps: ["Identifica los datos.", "Aplica la regla.", "Comprueba el resultado."] },
+          { type: "diagram", title: "Mapa de la idea", body: "flowchart LR\n  A[Datos] --> B[Regla] --> C[Resultado]", steps: [] },
+          // A diagram that does not parse must be left out without breaking the lesson.
+          { type: "diagram", title: "Diagrama roto", body: "esto no es mermaid -->", steps: [] },
         ],
       };
     },

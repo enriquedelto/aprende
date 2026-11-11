@@ -30,7 +30,7 @@ Son borradores sin pasar por pruebas de evaluación de skills; se afinan con el 
 | ingesta-embeddings | Documentación de Transformers.js (API de pipelines) y README de unpdf, leídos el 2026-11-11; comprobado con el modelo real en local |
 | aprende-operacion | Scripts de `docker/` (adaptados de Nutria) y lo aprendido al montar el proyecto |
 
-| anki-apkg | Formato leído en ankitects/anki (`package/meta.rs`, `schema11.sql`, `schema15_upgrade.sql`) y documentación de Node `node:sqlite` y `zlib`, el 2026-11-11; probado con paquetes sintéticos, no con uno exportado por Anki |
+| anki-apkg | Formato leído en ankitects/anki (`package/meta.rs`, `schema11.sql`, `schema15_upgrade.sql`) y documentación de Node `node:sqlite` y `zlib`, el 2026-11-11; probado con paquetes sintéticos y con 8 `.apkg` reales de GitHub (formatos anki2, anki21 y anki21b) |
 | navegador-codigo-mates | Guía de Pyodide para web workers, seguridad de mathjs y clase Serwist, leídas el 2026-11-11; ejecutores comprobados en navegador (`e2e/navegador.spec.ts`). KaTeX y Mermaid: solo API básica, sin leer su documentación |
 
 ## Integradas en Claude Code (no se copian)

@@ -33,7 +33,7 @@ El código del alumno nunca se ejecuta en el servidor ni en el hilo principal (D
 
 - `components/markdown.tsx` no inyecta HTML del contenido. La única excepción es la salida de KaTeX (`renderToString` con `throwOnError: false`, `trust: false`), que es marcado generado por la librería, no texto del modelo.
 - Sintaxis: `$…$` en línea y `$$…$$` en bloque.
-- Mermaid se importa bajo demanda en `lesson-view.tsx` con `securityLevel: "strict"`; un diagrama que no compila se omite en vez de romper la lección.
+- Mermaid se importa bajo demanda en `lesson-view.tsx` con `securityLevel: "strict"`; un diagrama que no compila se omite en vez de romper la lección. La lección simulada trae uno válido y uno roto, y `e2e/flujo.spec.ts` comprueba que el primero se dibuja como SVG y el segundo no aparece.
 
 ## Service worker (`src/sw/sw.ts`, Serwist)
 

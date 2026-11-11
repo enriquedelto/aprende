@@ -122,6 +122,11 @@ test("una sesión: lección, pista, acierto, fallo que vuelve y resumen", async 
   await expect(page).toHaveURL(/\/estudiar\//);
   // New concept: the lesson comes first, with the question to attempt before reading.
   await expect(page.getByText("Antes de leer", { exact: true })).toBeVisible();
+  // Mermaid draws the valid diagram (loaded on demand) and leaves out the broken one.
+  const diagram = page.locator("figure", { has: page.getByText("Mapa de la idea") });
+  await expect(diagram.locator("svg")).toBeVisible({ timeout: 15_000 });
+  await expect(diagram.locator("svg")).toContainText("Resultado");
+  await expect(page.getByText("Diagrama roto")).toHaveCount(0);
   await page.getByRole("button", { name: "Ya lo he leído: preguntadme" }).click();
 
   // The solution and the misconception labels are not in the page before answering.

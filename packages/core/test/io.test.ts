@@ -83,6 +83,9 @@ describe("Anki packages (.apkg)", () => {
     });
     const bytes = s.serialize();
     s.close();
+    // Real Anki collections are in WAL mode (header bytes 18-19 = 2), which deserialize refuses.
+    bytes[18] = 2;
+    bytes[19] = 2;
     return bytes;
   }
 

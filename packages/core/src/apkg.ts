@@ -51,6 +51,15 @@ export function parseApkg(bytes: Uint8Array): { cards: CardRow[]; skipped: numbe
     }
   }
 
+  // Anki saves its collection in WAL mode (header bytes 18-19 = 2) and sqlite3_deserialize cannot
+  // open a WAL database ("unable to open database file"). The bytes are the whole database, with no
+  // -wal file beside them, so marking the copy as rollback-journal (1) is safe.
+  if (sqlite.length > 19 && sqlite[18] === 2 && sqlite[19] === 2) {
+    sqlite = new Uint8Array(sqlite);
+    sqlite[18] = 1;
+    sqlite[19] = 1;
+  }
+
   const db = new DatabaseSync(":memory:");
   try {
     let tables: Set<string>;

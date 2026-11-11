@@ -28,7 +28,10 @@ function lookupFor(db: Database): SourceLookup {
   };
 }
 
-async function push(db: Database, message: PushMessage | null) {
+type SendPush = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string, options: { TTL: number }) => Promise<unknown>;
+
+/** Send a message to every stored subscription. `send` is injectable so tests can inspect the request. */
+export async function sendPush(db: Database, message: PushMessage | null, send: SendPush = webpush.sendNotification) {
   if (!message) return { sent: 0 };
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return { sent: 0, skipped: "sin claves VAPID" };
@@ -36,7 +39,7 @@ async function push(db: Database, message: PushMessage | null) {
   let sent = 0;
   for (const sub of await listPushSubscriptions(db)) {
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(message), { TTL: 6 * 3600 });
+      await send({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(message), { TTL: 6 * 3600 });
       sent += 1;
     } catch (e) {
       // 404/410: the browser dropped the subscription; forget it.
@@ -92,9 +95,9 @@ export const handlers: { [N in JobName]: Handler<N> } = {
     return r;
   },
 
-  [JOBS.reminders]: async (_d, h) => push(h.db, await dueReminder(ctxOf(h))),
+  [JOBS.reminders]: async (_d, h) => sendPush(h.db, await dueReminder(ctxOf(h))),
 
-  [JOBS.weeklySummary]: async (_d, h) => push(h.db, await weeklySummaryMessage(ctxOf(h))),
+  [JOBS.weeklySummary]: async (_d, h) => sendPush(h.db, await weeklySummaryMessage(ctxOf(h))),
 
   /** Notes the newest dump the backup container left, so Ajustes can show that copies exist. */
   [JOBS.backupCheck]: async (_d, h) => {

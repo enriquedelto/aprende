@@ -39,7 +39,8 @@ Fuentes leídas el 2026-11-11: `rslib/src/import_export/package/meta.rs`, `rslib
 
 - `packages/core/test/io.test.ts` genera paquetes sintéticos en los dos esquemas (y el de relleno) con `node:sqlite` y `fflate.zipSync`.
 - `e2e/flujo.spec.ts` sube un `.apkg` actual desde el formulario.
-- No se ha probado con un paquete exportado por Anki de verdad. Si uno falla, mira qué colección trae (`unzip -l`) y qué tablas tiene antes de tocar el código.
+- **Anki guarda la colección en modo WAL** (bytes 18 y 19 de la cabecera = 2) y `deserialize` no la abre («unable to open database file»). `parseApkg` cambia esos bytes a 1 en la copia en memoria. Los tests sintéticos simulan WAL para que no se vuelva a escapar; antes de eso pasaban y el paquete real fallaba.
+- Probado el 2026-11-11 con 8 paquetes reales (no están en el repo): los fixtures de `74Genesis/anki-apkg-parser` (`deck_media_new` en anki21b, `deck_media_old` en anki21, y dos dañados a propósito que dan error claro), `pylib/tests/support/{media,update1}.apkg` de Anki, el ejemplo de `VitoLin/anki-ts` y un mazo real de 12 MB con multimedia (`Berardinux/Anki.apkg`, Linux+, 416 tarjetas en 48 ms). Si uno nuevo falla, mira qué colección trae (`unzip -l`) y qué tablas tiene antes de tocar el código.
 
 ## Ampliaciones posibles
 
