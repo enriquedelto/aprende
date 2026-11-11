@@ -8,6 +8,7 @@ App web personal (usuario único) de aprendizaje y evaluación adaptativos basad
 - Next.js 16: lee `node_modules/next/dist/docs/` antes de escribir; la API difiere de la conocida.
 - El esquema de datos está cerrado en el plan; un cambio de esquema se anota en `docs/decisiones.md`.
 - La lógica vive en `packages/*` (pura y con tests); `apps/web` y `apps/worker` solo cablean.
+- Antes de desplegar, `pnpm test:pg`: PGlite (el de `pnpm test`) acepta cosas que el driver de producción rechaza. Por ejemplo, un `Date` dentro de un fragmento `sql\`\`` rompió las sesiones de estudio el 2026-11-11. Compara fechas con `gte`/`lte` sobre la columna.
 - El registro de intentos es append-only; el estado derivado se recalcula con `packages/learning/replay`.
 - La IA usa la suscripción de Claude y comparte límite con Claude Code: caché, lotes y presupuesto. No buscar ni copiar credenciales de otras apps.
 

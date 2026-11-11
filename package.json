@@ -8,6 +8,7 @@
     "build": "pnpm --filter @aprende/web build",
     "worker": "pnpm --filter @aprende/worker start",
     "test": "vitest run",
+    "test:pg": "bash scripts/test-pg.sh",
     "typecheck": "pnpm -r typecheck",
     "check:evidence": "tsx scripts/check-evidence.ts",
     "db:generate": "pnpm --filter @aprende/db generate",

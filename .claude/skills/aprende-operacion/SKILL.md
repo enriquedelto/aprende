@@ -42,6 +42,8 @@ Antes de desplegar, mira el disco: `ssh nuc 'df -h ~ | tail -1; docker system df
 
 Servicios: `postgres` (imagen `pgvector/pgvector:pg16`), `migrate`, `web`, `worker`, `backup`.
 
+Antes de desplegar, ejecuta `pnpm test:pg`. Levanta un Postgres desechable en el NUC (solo en `127.0.0.1:55432`), abre un túnel SSH, pasa toda la batería con postgres-js y lo borra al acabar. El 2026-11-11, un `Date` dentro de `sql\`\`` pasaba en PGlite y rompía las sesiones en producción.
+
 El disco del NUC va justo (unos 11 GB libres el 2026-11-11) y cada build deja 8–10 GB de caché. Si el log acaba en `no space left on device`:
 1. `docker builder prune -af` (el usuario ya lo aprobó).
 2. Comprueba si la imagen llegó a construirse, por ejemplo con `docker run --rm --entrypoint grep aprende-app:latest -n "<cambio>" /app/...`.
