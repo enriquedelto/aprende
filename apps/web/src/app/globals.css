@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Aprende — "cuaderno de estudio": papel cálido, tinta azul oscura y un único acento de rotulador
+ * ámbar para lo que pide atención. Las etapas de dominio tienen un tono fijo en toda la app.
+ */
+:root {
+  --paper: oklch(0.975 0.01 90);
+  --paper-2: oklch(0.948 0.014 90);
+  --card: oklch(0.993 0.005 90);
+  --ink: oklch(0.24 0.04 265);
+  --ink-2: oklch(0.44 0.03 265);
+  --ink-3: oklch(0.6 0.02 265);
+  --line: oklch(0.89 0.015 90);
+  --accent: oklch(0.42 0.14 268);
+  --accent-ink: oklch(0.98 0.01 268);
+  --accent-soft: oklch(0.93 0.035 268);
+  --mark: oklch(0.8 0.15 80);
+  --mark-soft: oklch(0.95 0.06 90);
+  --danger: oklch(0.55 0.19 25);
+  --warn: oklch(0.72 0.15 75);
+  --ok: oklch(0.58 0.13 150);
+  --ok-soft: oklch(0.94 0.05 150);
+  --danger-soft: oklch(0.94 0.04 25);
+  --stage-unseen: oklch(0.88 0.01 265);
+  --stage-seen: oklch(0.82 0.04 265);
+  --stage-practiced: oklch(0.8 0.13 80);
+  --stage-demonstrated: oklch(0.7 0.13 150);
+  --stage-retained: oklch(0.55 0.13 160);
+  --stage-deep: oklch(0.42 0.14 268);
+  --radius: 0.9rem;
+}
+
+.dark {
+  --paper: oklch(0.19 0.015 265);
+  --paper-2: oklch(0.23 0.018 265);
+  --card: oklch(0.225 0.018 265);
+  --ink: oklch(0.94 0.01 90);
+  --ink-2: oklch(0.78 0.012 90);
+  --ink-3: oklch(0.62 0.012 90);
+  --line: oklch(0.32 0.018 265);
+  --accent: oklch(0.74 0.12 268);
+  --accent-ink: oklch(0.18 0.03 268);
+  --accent-soft: oklch(0.3 0.06 268);
+  --mark: oklch(0.8 0.14 80);
+  --mark-soft: oklch(0.33 0.06 80);
+  --ok-soft: oklch(0.3 0.05 150);
+  --danger-soft: oklch(0.3 0.06 25);
+  --stage-unseen: oklch(0.34 0.015 265);
+  --stage-seen: oklch(0.45 0.04 265);
+  --stage-practiced: oklch(0.72 0.13 80);
+  --stage-demonstrated: oklch(0.68 0.13 150);
+  --stage-retained: oklch(0.6 0.13 160);
+  --stage-deep: oklch(0.74 0.12 268);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-mark: var(--mark);
+  --color-mark-soft: var(--mark-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-stage-unseen: var(--stage-unseen);
+  --color-stage-seen: var(--stage-seen);
+  --color-stage-practiced: var(--stage-practiced);
+  --color-stage-demonstrated: var(--stage-demonstrated);
+  --color-stage-retained: var(--stage-retained);
+  --color-stage-deep: var(--stage-deep);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --radius-card: var(--radius);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body), system-ui, sans-serif;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), Georgia, serif;
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* avoid iOS zoom */
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+/* Reading column for lessons: a book measure, not a dashboard. */
+@utility prose-lesson {
+  max-width: 68ch;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}

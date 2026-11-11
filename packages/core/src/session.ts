@@ -132,6 +132,28 @@ export async function nextStep(c: Ctx, sessionId: string): Promise<SessionStep |
   return { sessionItemId: cur.id, position: cur.position, remaining: pending.length, kind: cur.kind, conceptId: cur.conceptId, reason: cur.reason, detail: cur.detail, item: publicItem(item), lesson, unaidedOnly: ["mastery_check", "exam", "diagnostic"].includes(cur.kind) };
 }
 
+/** Every pending step at once, so the client can keep going through a session without a connection. */
+export async function sessionQueue(c: Ctx, sessionId: string): Promise<SessionStep[]> {
+  const all = await c.db.select().from(sessionItems).where(eq(sessionItems.sessionId, sessionId)).orderBy(asc(sessionItems.position));
+  const pending = all.filter((s) => s.status === "pending" && s.itemId);
+  if (!pending.length) return [];
+  const rows = await c.db.select().from(items).where(inArray(items.id, pending.map((p) => p.itemId!)));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const introduced = new Set(all.filter((s) => s.kind === "new" && s.status === "done").map((s) => s.conceptId));
+  const out: SessionStep[] = [];
+  for (const cur of pending) {
+    const item = byId.get(cur.itemId!);
+    if (!item || item.status !== "verified") continue;
+    let lesson: SessionStep["lesson"] = null;
+    if (cur.kind === "new" && !introduced.has(cur.conceptId)) {
+      lesson = await getLesson(c.db, cur.conceptId);
+      introduced.add(cur.conceptId);
+    }
+    out.push({ sessionItemId: cur.id, position: cur.position, remaining: pending.length - out.length, kind: cur.kind, conceptId: cur.conceptId, reason: cur.reason, detail: cur.detail, item: publicItem(item), lesson, unaidedOnly: ["mastery_check", "exam", "diagnostic"].includes(cur.kind) });
+  }
+  return out;
+}
+
 export async function markLessonSeen(c: Ctx, conceptId: string, sessionId?: string) {
   return recordEvent(c, { type: "lesson_seen", conceptId, sessionId });
 }

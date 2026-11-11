@@ -56,6 +56,7 @@ ${DATA_RULE} ${LANG(language)}`,
 - "hints": de 1 a 3 pistas, de menos a más reveladoras. La última no es la solución.
 - "explanation": por qué la respuesta es esa, en 1–3 frases.
 - "difficulty" de 1 a 5. "transfer" es true solo si aplica la idea en un contexto nuevo.
+- Tipo "code": los tests son sentencias que usan assert (en Python, «assert f(2) == 4»; en JavaScript, «assert(f(2) === 4)») y se ejecutan después del código del alumno.
 - No preguntes trivialidades ni detalles accesorios. No uses "todas las anteriores".
 - Si se dan fuentes, toda respuesta debe poder comprobarse en ellas.
 ${DATA_RULE} ${LANG(language)}

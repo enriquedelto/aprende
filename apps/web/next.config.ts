@@ -1,0 +1,30 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  // Workspace packages ship TypeScript sources.
+  transpilePackages: ["@aprende/db", "@aprende/core", "@aprende/ai", "@aprende/items", "@aprende/learning"],
+  // Native / Node-only deps stay out of the bundle.
+  serverExternalPackages: ["postgres", "pg-boss", "web-push", "@anthropic-ai/claude-agent-sdk", "@electric-sql/pglite", "ts-fsrs"],
+  poweredByHeader: false,
+  turbopack: {
+    rules: {
+      "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
+    },
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
+    ];
+  },
+};
+
+export default nextConfig;
