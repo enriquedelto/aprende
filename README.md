@@ -37,6 +37,7 @@ Arrancar en local sin servidor, desplegar en el NUC, activar la IA y restaurar c
 
 ## Estado y límites conocidos
 
-Lo que está comprobado con pruebas automáticas usa IA simulada. Queda por comprobar con uso real: la calidad del contenido generado con la suscripción, el despliegue en Docker, los avisos push y los diagramas.
+Desplegada en el NUC con Docker y accesible por Tailscale en `https://nuc.tu-tailnet.ts.net:8440`.
+Lo que está comprobado con pruebas automáticas usa IA simulada. Queda por comprobar con uso real: la calidad del contenido generado con la suscripción, los avisos push y los diagramas.
 No se admiten archivos `.apkg` de Anki (sí su exportación en texto), ni se descargan transcripciones de vídeo (se pegan).
 La aplicación no ha sido evaluada en ningún estudio; el informe «¿Está funcionando?» compara lo previsto con lo que ocurre con tus propios datos.
