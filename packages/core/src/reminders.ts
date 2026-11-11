@@ -2,7 +2,7 @@
  * Study reminders (E20) and the data the FSRS optimizer needs. This package decides what to say
  * and when; the worker owns the delivery (web push) and the native optimizer.
  */
-import { and, asc, attempts, eq, fsrsParams, inArray, pushSubscriptions, reminders, reviewLogs, sql, studyPlans, subjects, type Database } from "@aprende/db";
+import { and, asc, attempts, eq, fsrsParams, gte, inArray, pushSubscriptions, reminders, reviewLogs, sql, studyPlans, subjects, type Database } from "@aprende/db";
 import { FSRS_MODEL_VERSION } from "@aprende/learning";
 import { clearSchedulerCache, getSetting, nowOf, type Ctx } from "./context";
 import { weeklySummary } from "./insights";
@@ -72,7 +72,7 @@ export async function dueReminder(c: Ctx): Promise<PushMessage | null> {
   }
   // Studied already today: no nagging.
   const dayStart = new Date(now.getTime() - local.minutes * 60_000);
-  const [done] = await c.db.select({ n: sql<number>`count(*)::int` }).from(attempts).where(sql`${attempts.at} >= ${dayStart}`);
+  const [done] = await c.db.select({ n: sql<number>`count(*)::int` }).from(attempts).where(gte(attempts.at, dayStart));
   await c.db.update(reminders).set({ lastSentAt: now }).where(eq(reminders.id, r.id));
   if ((done?.n ?? 0) > 0 || due + fresh === 0) return null;
 

@@ -2,7 +2,7 @@
  * Study sessions: build the queue with the selector, choose which variant to show, take answers,
  * give hints, and re-queue what was missed until it is recalled once (E04).
  */
-import { and, asc, attempts, eq, inArray, items, itemStats, sessionItems, sessions, sql, studyPlans, subjects, type Database } from "@aprende/db";
+import { and, asc, attempts, eq, gte, inArray, items, itemStats, sessionItems, sessions, sql, studyPlans, subjects, type Database } from "@aprende/db";
 import { gradeItem, type GradeResult } from "@aprende/items";
 import { buildSession, type EntryKind, type QueueEntry } from "@aprende/learning";
 import { getLesson } from "./content";
@@ -83,7 +83,7 @@ export async function startSession(c: Ctx, opts: StartOptions) {
     .select({ n: sql<number>`count(distinct ${sessionItems.objectiveId})::int` })
     .from(sessionItems)
     .innerJoin(sessions, eq(sessions.id, sessionItems.sessionId))
-    .where(and(eq(sessionItems.subjectId, opts.subjectId), eq(sessionItems.kind, "new"), eq(sessionItems.status, "done"), sql`${sessions.startedAt} >= ${dayStart}`));
+    .where(and(eq(sessionItems.subjectId, opts.subjectId), eq(sessionItems.kind, "new"), eq(sessionItems.status, "done"), gte(sessions.startedAt, dayStart)));
 
   const queue = buildSession(graph.concepts, objectives, state, scheduler, { now, budgetMinutes, maxNew: Math.max(0, maxNew - (introduced?.n ?? 0)) }, policy());
 
