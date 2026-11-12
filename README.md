@@ -39,7 +39,15 @@ Arrancar en local sin servidor, desplegar en el NUC, activar la IA y restaurar c
 
 ## Estado y límites conocidos
 
-Desplegada en el NUC con Docker y accesible por Tailscale en `https://nuc.tu-tailnet.ts.net:8440`.
+Pensada para una sola persona en un servidor propio: Docker Compose (`docker/`) y acceso privado por Tailscale. La IA usa una suscripción de Claude (Agent SDK) o una clave de API; sin ninguna, funciona en modo simulado.
 Las pruebas automáticas usan IA simulada. Con la IA real (suscripción) se ha pasado `ai:smoke` una vez: genera el mapa, la lección y las preguntas, las verifica a ciegas, corrige con rúbrica y el tutor no da la solución. Con material real se han probado la ingesta de un PDF y de una web (`ingest:smoke`) y la importación de 8 paquetes `.apkg` públicos. Los diagramas se dibujan en el navegador (E2E). Del push se comprueban el cifrado y la firma VAPID; la entrega en el móvil se prueba a mano. La calidad del contenido generado a la larga solo se verá con el uso.
 De Anki se importa `.apkg` (solo texto: sin multimedia ni historial) y texto plano; se exporta en texto plano. Las transcripciones de vídeo se pegan, no se descargan.
 La aplicación no ha sido evaluada en ningún estudio; el informe «¿Está funcionando?» compara lo previsto con lo que ocurre con tus propios datos.
+
+## Desarrollo con Claude Code
+
+`CLAUDE.md` y `.claude/skills/` recogen las reglas y el conocimiento del proyecto. Las skills de terceros que se usaron (Next.js, React, better-auth, Drizzle, Tailwind…) no se incluyen: `.claude/skills/SOURCES.md` dice de qué repositorio sale cada una.
+
+## Licencia
+
+[MIT](LICENSE).

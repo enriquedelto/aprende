@@ -13,6 +13,7 @@ App web personal (usuario único) de aprendizaje y evaluación adaptativos basad
 - La IA usa la suscripción de Claude y comparte límite con Claude Code: caché, lotes y presupuesto. No buscar ni copiar credenciales de otras apps.
 
 ## Entorno
-- Node no está en el PATH de Git Bash: `export PATH="/c/Program Files/nodejs:/c/Users/tu-usuario/AppData/Roaming/npm:$PATH"`.
-- Proyecto hermano con el mismo stack y patrones reutilizables: `C:\Users\tu-usuario\proyectos\nutria`.
-- Despliegue en el NUC (`ssh nuc`), Docker; acceso por Tailscale.
+- En Windows, si Node no está en el PATH de Git Bash: `export PATH="/c/Program Files/nodejs:$(cygpath "$APPDATA")/npm:$PATH"`.
+- Proyecto hermano con el mismo stack y patrones reutilizables: Nutria (`../nutria`).
+- Despliegue en un servidor propio (`ssh nuc` en el original), Docker; acceso por Tailscale.
+- Las skills de terceros de `SOURCES.md` no están en el repo: descárgalas de su origen antes de usarlas.

@@ -1,5 +1,7 @@
 # Procedencia de las skills
 
+> En el repositorio público solo están las propias. Las de terceros se descargan de su origen (tabla siguiente) en `.claude/skills/<nombre>/`; `.gitignore` las deja fuera.
+
 ## Copiadas de `proyectos/nutria/.claude/skills` el 2026-11-11 (descargadas y revisadas allí el 2026-11-08)
 
 | Skill(s) | Origen | Tipo |
