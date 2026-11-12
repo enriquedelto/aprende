@@ -36,7 +36,8 @@ export default defineConfig({
         reuseExistingServer: false,
         timeout: 120_000,
         env: {
-          DATABASE_URL: `pglite:${dataDir}`,
+          // `pnpm e2e:pg` (scripts/test-pg.sh e2e) points this at a disposable real Postgres.
+          DATABASE_URL: process.env.E2E_DATABASE_URL ?? `pglite:${dataDir}`,
           BETTER_AUTH_URL: `http://localhost:${port}`,
           BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0000",
           AI_BACKEND: "mock",

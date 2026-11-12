@@ -9,6 +9,7 @@
     "worker": "pnpm --filter @aprende/worker start",
     "test": "vitest run",
     "test:pg": "bash scripts/test-pg.sh",
+    "e2e:pg": "bash scripts/test-pg.sh e2e",
     "typecheck": "pnpm -r typecheck",
     "check:evidence": "tsx scripts/check-evidence.ts",
     "db:generate": "pnpm --filter @aprende/db generate",

@@ -29,6 +29,7 @@ docker/             imagen, compose, copias y despliegue
 pnpm install
 pnpm test               # 102 tests sobre PGlite: núcleo, ítems, casos de uso, ingesta, Anki, push
 pnpm test:pg            # los mismos contra Postgres real con el driver de producción (antes de desplegar)
+pnpm e2e:pg             # el E2E (tras pnpm build) con la web sobre ese mismo Postgres real
 pnpm typecheck
 pnpm check:evidence
 pnpm --filter @aprende/web build && pnpm --filter @aprende/web e2e   # 14 pruebas en navegador
