@@ -1,6 +1,6 @@
 /** Job names, payloads and schedules. The worker wires them; the logic lives in this package. */
 import { AiError, budgetStatus } from "@aprende/ai";
-import { eq, jobRuns, subjects } from "@aprende/db";
+import { and, eq, gte, jobRuns, subjects } from "@aprende/db";
 import { gradeAllPending } from "./assess";
 import { conceptsNeedingContent, generateConceptContent, type SourceLookup } from "./content";
 import { getSetting, nowOf, type Ctx } from "./context";
@@ -28,9 +28,13 @@ export interface JobPayloads {
   "backup.check": Record<string, never>;
 }
 
-/** Europe/Madrid. Generation runs at night, when Claude Code is not competing for the subscription. */
+/**
+ * Europe/Madrid. Generation runs at night, when Claude Code is not competing for the subscription.
+ * Three tries: a subscription limit hit at 03:30 (e.g. after a long evening of Claude Code) has
+ * usually reset two hours later. The allowance is per night, not per try.
+ */
 export const SCHEDULES: { name: JobName; cron: string }[] = [
-  { name: JOBS.generateNightly, cron: "30 3 * * *" },
+  { name: JOBS.generateNightly, cron: "30 3,5,7 * * *" },
   { name: JOBS.gradePending, cron: "*/10 * * * *" },
   { name: JOBS.optimizeFsrs, cron: "0 5 1 * *" },
   { name: JOBS.reminders, cron: "*/15 * * * *" },
@@ -51,7 +55,13 @@ export async function logJob(c: Ctx, job: string, status: "ok" | "error" | "defe
  */
 export async function runNightlyGeneration(c: Ctx, lookup?: SourceLookup) {
   const started = new Date();
-  const allowance = await getSetting(c.db, "ai.nightlyConcepts");
+  // What earlier tries of the same night already generated counts against the allowance.
+  const earlier = await c.db
+    .select({ detail: jobRuns.detail })
+    .from(jobRuns)
+    .where(and(eq(jobRuns.job, JOBS.generateNightly), gte(jobRuns.startedAt, new Date(started.getTime() - 12 * 3_600_000))));
+  const already = earlier.reduce((n, r) => n + (Number((r.detail as { generated?: number } | null)?.generated) || 0), 0);
+  const allowance = (await getSetting(c.db, "ai.nightlyConcepts")) - already;
   const active = await c.db.select().from(subjects).where(eq(subjects.status, "active"));
   const done: string[] = [];
   let deferred = false;

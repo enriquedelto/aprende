@@ -170,6 +170,8 @@ describe("generating content", () => {
     await setSetting(db, "ai.nightlyConcepts", 2 as never);
     const r = await runNightlyGeneration(ctx());
     expect(r.generated.length).toBe(2);
+    // A later try of the same night (03:30, 05:30, 07:30) does not get a fresh allowance.
+    expect((await runNightlyGeneration(ctx())).generated.length).toBe(0);
     await setSetting(db, "ai.nightlyConcepts", 6);
     await runNightlyGeneration(ctx());
     expect((await conceptsNeedingContent(db, subjectId)).length).toBe(0);
