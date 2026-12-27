@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
-import { conceptsNeedingContent, dashboard, listSubjects, sessionPreview, studyPlan } from "@aprende/core";
+import { conceptsNeedingContent, dashboard, listSubjects, resumableSession, sessionPreview, studyPlan } from "@aprende/core";
 import { ExamButton, PlacementButton, QueueGenerationButton, StartSessionButton } from "@/components/action-buttons";
 import { PageHeader, Section } from "@/components/page-header";
 import { STAGE_HELP, STAGE_LABEL, StageBar, StageDot, StageLegend } from "@/components/stage";
@@ -24,7 +24,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
   const c = await readCtx();
   const subject = (await listSubjects(c.db)).find((s) => s.id === id);
   if (!subject) notFound();
-  const [d, preview, plan, missing] = await Promise.all([dashboard(c, id), sessionPreview(c, id), studyPlan(c, id), conceptsNeedingContent(c.db, id)]);
+  const [d, preview, plan, missing, open] = await Promise.all([dashboard(c, id), sessionPreview(c, id), studyPlan(c, id), conceptsNeedingContent(c.db, id), resumableSession(c, id)]);
   const missingSet = new Set(missing);
   const maxLoad = Math.max(1, ...d.forecast.map((f) => f.count));
   const untouched = d.concepts.every((x) => x.attempts === 0);
@@ -37,8 +37,13 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
         actions={
           <>
             <StartSessionButton subjectId={id} size="lg">
-              Estudiar
+              {open ? `Continuar (${open.remaining === 1 ? "queda 1" : `quedan ${open.remaining}`})` : "Estudiar"}
             </StartSessionButton>
+            {preview.due + preview.checks + preview.newAvailable ? (
+              <StartSessionButton subjectId={id} minutes={5} variant="outline">
+                Solo 5 minutos
+              </StartSessionButton>
+            ) : null}
             <ExamButton subjectId={id} variant="outline">
               Examen
             </ExamButton>

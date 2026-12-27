@@ -156,10 +156,13 @@ export async function skipConceptAction(subjectId: string, conceptId: string, sk
 
 /* --------------------------------- studying -------------------------------- */
 
+/** Without a length it goes back to the session left halfway; asking for a length always starts a new one. */
 export async function startSessionAction(subjectId: string, budgetMinutes?: number) {
   const c = await readCtx();
+  const open = budgetMinutes == null ? await core.resumableSession(c, subjectId) : null;
+  if (open) redirect(`/estudiar/${open.sessionId}`);
   const s = await run(() => core.startSession(c, { subjectId, budgetMinutes }));
-  if (!s.total) return { sessionId: null, waitingForContent: s.waitingForContent };
+  if (!s.sessionId) return { sessionId: null, waitingForContent: s.waitingForContent };
   redirect(`/estudiar/${s.sessionId}`);
 }
 

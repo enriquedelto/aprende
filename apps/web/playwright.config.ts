@@ -41,6 +41,8 @@ export default defineConfig({
           BETTER_AUTH_URL: `http://localhost:${port}`,
           BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0000",
           AI_BACKEND: "mock",
+          // Any valid P-256 public key: the reminder prompt only shows when the server has one.
+          VAPID_PUBLIC_KEY: "BPO4bZ4KhLzm6nKhL6SDuXebxBAvwWg7gLDZ463VR-aCGAvS254U47v7Hpn7109cypyWvrcGHGWThC_KqtgR_qY",
           MCP_TOKEN: "e2e-mcp-token-e2e-mcp-token-0000",
           UPLOADS_DIR: join(__dirname, ".data", "uploads"),
         },

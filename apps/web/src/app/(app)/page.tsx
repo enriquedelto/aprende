@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BookOpen, Plus } from "lucide-react";
-import { activity, dashboard, listSubjects, sessionPreview } from "@aprende/core";
+import { activity, dashboard, getReminder, listPushSubscriptions, listSubjects, resumableSession, sessionPreview } from "@aprende/core";
 import { StartSessionButton } from "@/components/action-buttons";
+import { ReminderPrompt } from "@/components/reminder-prompt";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +15,18 @@ export const metadata = { title: "Inicio" };
 export default async function Home() {
   const c = await readCtx();
   const subjects = (await listSubjects(c.db)).filter((s) => s.status === "active");
-  const [cards, days] = await Promise.all([Promise.all(subjects.map(async (s) => ({ subject: s, preview: await sessionPreview(c, s.id), dash: await dashboard(c, s.id) }))), activity(c, 28)]);
+  const [cards, days, reminder, devices] = await Promise.all([
+    Promise.all(
+      subjects.map(async (s) => {
+        const [preview, dash, open] = await Promise.all([sessionPreview(c, s.id), dashboard(c, s.id), resumableSession(c, s.id)]);
+        return { subject: s, preview, dash, open };
+      }),
+    ),
+    activity(c, 28),
+    getReminder(c.db),
+    listPushSubscriptions(c.db),
+  ]);
+  const vapidKey = process.env.VAPID_PUBLIC_KEY;
   const byDay = new Map(days.map((d) => [d.day, d.n]));
   const today = new Date();
   const calendar = Array.from({ length: 28 }, (_, i) => {
@@ -35,6 +47,7 @@ export default async function Home() {
           </Button>
         }
       />
+      {cards.length && vapidKey && !(reminder?.enabled && devices.length) ? <ReminderPrompt time={reminder?.time ?? "19:00"} weekdays={reminder?.weekdays ?? []} vapidKey={vapidKey} /> : null}
       {!cards.length ? (
         <Empty icon={<BookOpen />} title="Todavía no estás aprendiendo nada aquí">
           <p className="mb-3">Di qué quieres aprender y se preparará un mapa de conceptos, lecciones y preguntas.</p>
@@ -44,7 +57,7 @@ export default async function Home() {
         </Empty>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {cards.map(({ subject, preview, dash }) => {
+          {cards.map(({ subject, preview, dash, open }) => {
             const todo = preview.due + preview.checks + Math.min(preview.newAvailable, 8);
             return (
               <Card key={subject.id} className="flex flex-col gap-3">
@@ -63,10 +76,15 @@ export default async function Home() {
                   </p>
                 </div>
                 <StageBar stages={dash.stages} />
-                <div className="mt-auto flex items-center gap-2">
-                  <StartSessionButton subjectId={subject.id} variant={todo ? "primary" : "outline"} className="flex-1">
-                    {todo ? "Estudiar" : "Nada pendiente: estudiar de todos modos"}
+                <div className="mt-auto flex flex-wrap items-center gap-2">
+                  <StartSessionButton subjectId={subject.id} variant={todo || open ? "primary" : "outline"} className="flex-1">
+                    {open ? `Continuar (${open.remaining === 1 ? "queda 1" : `quedan ${open.remaining}`})` : todo ? "Estudiar" : "Nada pendiente: estudiar de todos modos"}
                   </StartSessionButton>
+                  {todo ? (
+                    <StartSessionButton subjectId={subject.id} minutes={5} variant="outline">
+                      Solo 5 minutos
+                    </StartSessionButton>
+                  ) : null}
                   <Button asChild variant="ghost">
                     <Link href={`/materias/${subject.id}`}>Progreso</Link>
                   </Button>

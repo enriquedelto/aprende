@@ -26,3 +26,4 @@ Registro breve de decisiones de arquitectura. Un cambio de esquema o de polític
 | D20 | 2026-11-11 | Transcripciones de vídeo pegadas a mano | La descarga automática es frágil; no se promete lo que no se hace |
 | D21 | 2026-11-11 | Las subidas van por route handlers y `proxyClientMaxBodySize` = 105 MB | Las server actions cortan en 1 MB y, con `proxy.ts`, Next trunca sin avisar los cuerpos de más de 10 MB |
 | D22 | 2026-11-11 | `AI_LOCAL_LOGIN=1` usa la sesión de Claude Code ya iniciada en la máquina, solo en desarrollo | Probar con IA real (`ai:check`, `ai:smoke`) sin leer ni copiar ningún token |
+| D23 | 2026-12-27 | «Estudiar» retoma la última sesión a medias de la materia si empezó hace menos de 12 horas; pedir «Solo 5 minutos» empieza otra. Una sesión sin preguntas no se guarda | Cada pulsación creaba una sesión nueva. Pasadas 12 horas lo que toca ha cambiado y conviene rehacer la cola; las antiguas quedan como estaban |

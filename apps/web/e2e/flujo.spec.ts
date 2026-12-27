@@ -191,6 +191,33 @@ test("ver la solución no cuenta como prueba y el tutor no la entrega", async ({
   await expect(page).toHaveURL(new RegExp(subjectUrl));
 });
 
+test("una sesión a medias se retoma y la de 5 minutos empieza otra", async ({ page }) => {
+  await login(page);
+  await page.goto(subjectUrl);
+  await page.getByRole("button", { name: "Solo 5 minutos" }).click();
+  await expect(page).toHaveURL(/\/estudiar\//);
+  const opened = page.url();
+  await expect(page.getByRole("link", { name: "Salir de la sesión" })).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("button", { name: /Continuar \(quedan? \d+\)/ }).click();
+  await expect(page).toHaveURL(opened);
+  await page.goto(subjectUrl);
+  await page.getByRole("button", { name: "Solo 5 minutos" }).click();
+  await expect(page).toHaveURL(/\/estudiar\//);
+  expect(page.url()).not.toBe(opened);
+});
+
+test("la portada propone los avisos y respeta un «ahora no»", async ({ page }) => {
+  await login(page);
+  await expect(page.getByRole("heading", { name: "¿Te aviso cuando toque estudiar?" })).toBeVisible();
+  await expect(page.getByLabel("Hora del aviso")).toHaveValue("19:00");
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page.getByLabel("Hora del aviso")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Últimas cuatro semanas" })).toBeVisible();
+  await expect(page.getByLabel("Hora del aviso")).toHaveCount(0);
+});
+
 test("las respuestas abiertas se corrigen con rúbrica", async ({ page }) => {
   await login(page);
   await page.goto("/pendientes");

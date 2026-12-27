@@ -2,7 +2,7 @@
  * Study sessions: build the queue with the selector, choose which variant to show, take answers,
  * give hints, and re-queue what was missed until it is recalled once (E04).
  */
-import { and, asc, attempts, eq, gte, inArray, items, itemStats, sessionItems, sessions, sql, studyPlans, subjects, type Database } from "@aprende/db";
+import { and, asc, attempts, desc, eq, gte, inArray, items, itemStats, sessionItems, sessions, sql, studyPlans, subjects, type Database } from "@aprende/db";
 import { gradeItem, type GradeResult } from "@aprende/items";
 import { buildSession, type EntryKind, type QueueEntry } from "@aprende/learning";
 import { getLesson } from "./content";
@@ -11,6 +11,8 @@ import { loadState, logEvent, recordAttempt, recordEvent, type AttemptOutcome } 
 import { getGraph } from "./subjects";
 
 const MAX_RELEARN = 2;
+/** After this long what is due has changed: better a fresh queue than the old one. */
+const RESUME_HOURS = 12;
 
 /** What the client may see of an item: never the key. */
 export interface PublicItem {
@@ -61,7 +63,23 @@ export interface StartOptions {
   maxNew?: number;
 }
 
-export async function startSession(c: Ctx, opts: StartOptions) {
+/**
+ * The session left halfway, if it is still worth going back to. Only the latest one counts, so
+ * starting another replaces it without touching what was recorded.
+ */
+export async function resumableSession(c: Ctx, subjectId: string): Promise<{ sessionId: string; remaining: number } | null> {
+  const [last] = await c.db.select().from(sessions).where(and(eq(sessions.subjectId, subjectId), eq(sessions.kind, "daily"))).orderBy(desc(sessions.startedAt)).limit(1);
+  if (!last || last.endedAt || nowOf(c).getTime() - last.startedAt.getTime() > RESUME_HOURS * 3_600_000) return null;
+  const [left] = await c.db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(sessionItems)
+    .innerJoin(items, eq(items.id, sessionItems.itemId))
+    .where(and(eq(sessionItems.sessionId, last.id), eq(sessionItems.status, "pending"), eq(items.status, "verified")));
+  return left?.n ? { sessionId: last.id, remaining: left.n } : null;
+}
+
+/** Builds and stores a new session. With nothing to ask, nothing is stored and `sessionId` is null. */
+export async function startSession(c: Ctx, opts: StartOptions): Promise<{ sessionId: string | null; total: number; waitingForContent: number }> {
   const [subject] = await c.db.select().from(subjects).where(eq(subjects.id, opts.subjectId)).limit(1);
   if (!subject) throw new UserError("Materia desconocida");
   const [plan] = await c.db.select().from(studyPlans).where(eq(studyPlans.subjectId, opts.subjectId)).limit(1);
@@ -94,9 +112,11 @@ export async function startSession(c: Ctx, opts: StartOptions) {
     rows.push({ sessionId: "", position: rows.length, kind: e.kind, subjectId: opts.subjectId, conceptId: e.conceptId, objectiveId: item.objectiveId, itemId: item.id, reason: e.reason, detail: { ...e.detail, evidence: e.evidence, estMinutes: e.estMinutes } });
   }
 
+  const waitingForContent = graph.objectives.length - objectives.length;
+  if (!rows.length) return { sessionId: null, total: 0, waitingForContent };
   const [s] = await c.db.insert(sessions).values({ subjectId: opts.subjectId, kind: "daily", budgetMinutes, startedAt: now }).returning();
-  if (rows.length) await c.db.insert(sessionItems).values(rows.map((r) => ({ ...r, sessionId: s!.id })));
-  return { sessionId: s!.id, total: rows.length, waitingForContent: graph.objectives.length - objectives.length };
+  await c.db.insert(sessionItems).values(rows.map((r) => ({ ...r, sessionId: s!.id })));
+  return { sessionId: s!.id, total: rows.length, waitingForContent };
 }
 
 export interface SessionStep {

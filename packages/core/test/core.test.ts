@@ -1,5 +1,5 @@
 import { MockProvider, defaultMockHandlers, sanitizeMap, type AiProvider } from "@aprende/ai";
-import { aiUsage, and, attempts, contentReports, eq, events, generationRuns, items, masteryStates, memoryStates, misconceptions, reviewLogs, sessionItems, type Database } from "@aprende/db";
+import { aiUsage, and, attempts, contentReports, eq, events, generationRuns, items, masteryStates, memoryStates, misconceptions, reviewLogs, sessionItems, sessions, type Database } from "@aprende/db";
 import { createTestDb } from "@aprende/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -35,9 +35,11 @@ import {
   reportContent,
   requestHint,
   resolveReport,
+  resumableSession,
   runNightlyGeneration,
   sendMessage,
   sessionPreview,
+  sessionQueue,
   setSetting,
   startConversation,
   startPlacement,
@@ -182,7 +184,7 @@ describe("a study session", () => {
   let sessionId: string;
   it("starts with the only unlocked concept, shows its lesson and never the key", async () => {
     const s = await startSession(ctx(), { subjectId, budgetMinutes: 30 });
-    sessionId = s.sessionId;
+    sessionId = s.sessionId!;
     expect(s.total).toBe(2);
     const step = (await nextStep(ctx(), sessionId))!;
     expect(step.kind).toBe("new");
@@ -233,7 +235,7 @@ describe("a study session", () => {
 
   it("does not unlock what depends on a concept that is only practiced", async () => {
     const s = await startSession(ctx(0, 20), { subjectId, budgetMinutes: 30 });
-    const steps = await db.select().from(sessionItems).where(eq(sessionItems.sessionId, s.sessionId));
+    const steps = await db.select().from(sessionItems).where(eq(sessionItems.sessionId, s.sessionId!));
     expect(steps.every((x) => x.conceptId === byTitle.get("Idea base") && x.kind !== "new")).toBe(true);
     const [m] = await db.select().from(masteryStates).where(eq(masteryStates.conceptId, byTitle.get("Idea base")!));
     expect(m!.stage).toBe("practiced");
@@ -269,8 +271,8 @@ describe("evidence rules", () => {
     // Practice on later days until the estimate is high enough for the selector to ask for proof.
     for (let d = 1; d <= 8; d++) {
       const s = await startSession(ctx(d), { subjectId, budgetMinutes: 30 });
-      await runSession(ctx(d), s.sessionId);
-      await finishSession(ctx(d, 5), s.sessionId);
+      await runSession(ctx(d), s.sessionId!);
+      await finishSession(ctx(d, 5), s.sessionId!);
       const [m] = await db.select().from(masteryStates).where(eq(masteryStates.conceptId, conceptId));
       if (m!.stage !== "practiced") break;
     }
@@ -325,8 +327,8 @@ describe("rebuilding from the log", () => {
     });
     // The open answers above already forced a rebuild; add live attempts on top and compare again.
     const s = await startSession(ctx(11), { subjectId, budgetMinutes: 30 });
-    await runSession(ctx(11), s.sessionId, (step) => step.position % 3 === 0);
-    await finishSession(ctx(11, 9), s.sessionId);
+    await runSession(ctx(11), s.sessionId!, (step) => step.position % 3 === 0);
+    await finishSession(ctx(11, 9), s.sessionId!);
     const live = await snapshot();
     const r = await rebuild(db, subjectId);
     expect(r.attempts).toBeGreaterThan(10);
@@ -438,6 +440,54 @@ describe("reports of wrong content", () => {
     await resolveReport(ctx(14), reportId, "restore", "Era correcta");
     expect((await db.select().from(items).where(eq(items.id, id)))[0]!.status).toBe("verified");
     expect((await db.select().from(contentReports).where(eq(contentReports.id, reportId)))[0]!.status).toBe("fixed");
+  });
+});
+
+describe("coming back to a session", () => {
+  let subject: string;
+  let first: string;
+  beforeAll(async () => {
+    subject = await createSubjectFromTopic(ctx(20), { topic: "Volcanes", depth: "simple", language: "es" });
+  });
+
+  it("stores nothing when there is nothing to ask", async () => {
+    const s = await startSession(ctx(20), { subjectId: subject });
+    expect(s).toMatchObject({ sessionId: null, total: 0 });
+    expect(s.waitingForContent).toBeGreaterThan(0);
+    expect(await db.select().from(sessions).where(eq(sessions.subjectId, subject))).toHaveLength(0);
+    expect(await resumableSession(ctx(20), subject)).toBeNull();
+  });
+
+  it("offers the session left halfway with what remains of it", async () => {
+    const g = await getGraph(db, subject);
+    await generateConceptContent(ctx(20), g.concepts[0]!.id);
+    const s = await startSession(ctx(20), { subjectId: subject, budgetMinutes: 30 });
+    first = s.sessionId!;
+    expect(s.total).toBeGreaterThan(1);
+    const step = (await nextStep(ctx(20), first))!;
+    const [it] = await db.select().from(items).where(eq(items.id, step.item.id));
+    await answer(ctx(20, 1), { sessionItemId: step.sessionItemId, response: rightAnswer(it!), confidence: 0.7 });
+    const back = await resumableSession(ctx(20, 60), subject);
+    expect(back?.sessionId).toBe(first);
+    expect(back?.remaining).toBe((await sessionQueue(ctx(20, 60), first)).length);
+  });
+
+  it("does not offer it once it is old, replaced or finished", async () => {
+    expect(await resumableSession(ctx(21), subject)).toBeNull();
+    const short = await startSession(ctx(20, 90), { subjectId: subject, budgetMinutes: 5 });
+    expect(short.sessionId).not.toBeNull();
+    expect((await resumableSession(ctx(20, 91), subject))?.sessionId).toBe(short.sessionId);
+    await finishSession(ctx(20, 92), short.sessionId!);
+    // The older unfinished one does not come back from the dead.
+    expect(await resumableSession(ctx(20, 93), subject)).toBeNull();
+  });
+
+  it("a five-minute session plans no more than five minutes", async () => {
+    const s = await startSession(ctx(40), { subjectId: subject, budgetMinutes: 5 });
+    const rows = await db.select().from(sessionItems).where(eq(sessionItems.sessionId, s.sessionId!));
+    const planned = rows.reduce((t, r) => t + Number((r.detail as { estMinutes?: number }).estMinutes), 0);
+    expect(planned).toBeGreaterThan(0);
+    expect(planned).toBeLessThanOrEqual(5);
   });
 });
 

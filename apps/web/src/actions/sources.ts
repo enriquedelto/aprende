@@ -21,6 +21,7 @@ export async function reminderAction(input: { time: string; weekdays: number[]; 
   const c = await readCtx();
   await setReminder(c.db, input);
   revalidatePath("/ajustes");
+  revalidatePath("/");
 }
 
 export async function getReminderAction() {

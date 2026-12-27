@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
 import { toast } from "sonner";
 import { optimizeNowAction, resetFsrsAction } from "@/actions/learn";
-import { pushSubscribeAction, pushUnsubscribeAction, reminderAction } from "@/actions/sources";
+import { pushUnsubscribeAction, reminderAction } from "@/actions/sources";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
+import { subscribeDevice } from "@/lib/push";
 import { useSafeTransition } from "@/lib/use-safe-transition";
 
 const DAYS = [
@@ -18,8 +19,6 @@ const DAYS = [
   [6, "S", "Sábado"],
   [0, "D", "Domingo"],
 ] as const;
-
-const keyBytes = (base64: string) => Uint8Array.from(atob(base64.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(base64.length / 4) * 4, "=")), (ch) => ch.charCodeAt(0));
 
 /** A reminder is the learner's own plan said back at the chosen time; it stays quiet if there is nothing to do. */
 export function ReminderCard({ reminder, vapidKey }: { reminder: { time: string; weekdays: number[]; enabled: boolean } | null; vapidKey: string | null }) {
@@ -38,15 +37,12 @@ export function ReminderCard({ reminder, vapidKey }: { reminder: { time: string;
 
   const subscribe = () =>
     start(async () => {
-      if (!vapidKey) return void toast.error("El servidor no tiene claves de notificación configuradas (VAPID).");
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) return void toast.error("Las notificaciones necesitan la aplicación instalada o abierta en producción.");
-      if ((await Notification.requestPermission()) !== "granted") return void toast.error("Permiso de notificaciones denegado en el navegador.");
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapidKey) });
-      const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-      await pushSubscribeAction(json, navigator.userAgent);
+      await subscribeDevice(vapidKey);
       setSubscribed(true);
-      toast.success("Este dispositivo recibirá los avisos");
+      // A device without an active reminder would never get anything.
+      await reminderAction({ time, weekdays, enabled: true });
+      setEnabled(true);
+      toast.success(`Este dispositivo recibirá los avisos a las ${time}`);
     });
 
   const unsubscribe = () =>
