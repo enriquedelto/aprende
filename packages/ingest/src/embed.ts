@@ -22,7 +22,11 @@ export function localEmbedder(): Embedder {
         const { pipeline, env } = await import("@huggingface/transformers");
         if (process.env.EMBEDDING_CACHE_DIR) env.cacheDir = process.env.EMBEDDING_CACHE_DIR;
         return (await pipeline("feature-extraction", EMBEDDING_MODEL)) as unknown as Extractor;
-      })();
+      })().catch((e: unknown) => {
+        // Don't keep a failed load (no network, unwritable cache): the next job tries again.
+        extractor = null;
+        throw e;
+      });
       const run = await extractor;
       const out: number[][] = [];
       // Small batches keep memory flat on a modest machine.
